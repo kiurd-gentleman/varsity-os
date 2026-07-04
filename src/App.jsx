@@ -13,7 +13,7 @@ const THEMES = {
 const STATUSES = ["New","Contacted","Counseling","Documents","Applied","Visa","Closed-Won","Closed-Lost"]
 const COUNTRIES = ["UK","USA","Canada","Australia","Germany","Korea","Belgium","Other"]
 const SOURCES = ["Facebook","Walk-in","Referral","Website","Agent","Other"]
-const GEMINI_KEY = "এখানে_আপনার_GEMINI_KEY_দিন"
+const GEMINI_KEY = "AQ.Ab8RN6LVp1J0uR7APhQSDoxrV5tR2Y7SN9Ip4b0chzfvhMQLCA"
 
 const uid = () => `${Date.now()}-${Math.random().toString(36).slice(2,6)}`
 const fmtDate = (ts) => { if(!ts) return "—"; const d = ts.toDate ? ts.toDate() : new Date(ts); return d.toLocaleDateString("en-GB",{day:"2-digit",month:"short",year:"numeric"}) }
