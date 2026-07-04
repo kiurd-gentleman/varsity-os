@@ -490,8 +490,8 @@ function CourseFinderTab({C,inp,btn,card,GEMINI_KEY}) {
     if(!query.trim()) return
     setLoading(true); setErr(""); setResult(null)
     try {
-      const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${GEMINI_KEY}`,{
-        method:"POST", headers:{"Content-Type":"application/json"},
+      const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${GEMINI_KEY}`,{
+  method:"POST", headers:{"Content-Type":"application/json","x-goog-api-key":GEMINI_KEY},
         body: JSON.stringify({ contents:[{ parts:[{ text:`You are a university course advisor for Bangladesh students. Return ONLY valid JSON (no markdown):\n{"university_name":"","country":"","summary":"","courses":[{"name":"","level":"","duration":"","tuition_fee":""}],"scholarships":[{"name":"","amount":"","eligibility":""}],"documents":[{"document":"","details":""}],"language":[{"test":"","minimum_score":""}],"why_recommend":""}\n\nQuery: ${query}` }] }] })
       })
       const d = await resp.json()
