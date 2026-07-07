@@ -1,1 +1,210 @@
+// VarsityOS · Data Model & System Constants
+// এই file এ পুরো system এর সব "নিয়ম" ও "ধরন" ঠিক করা আছে।
+// Payment, Accounts, Client, সব কিছুর ভিত্তি এখানে।
+// ═══════════════════════════════════════════════════════════════
 
+// ── ROLES (কে কী) ──────────────────────────────────────────────
+export const ROLES = {
+  admin:          { label: "Admin",          color: "#9C5CFF", rank: 100 },
+  branch_manager: { label: "Branch Manager", color: "#FFC107", rank: 80 },
+  team_member:    { label: "Team Member",    color: "#0080FF", rank: 50 },
+  student:        { label: "Student",        color: "#00C896", rank: 10 },
+};
+
+export const DEFAULT_PERMISSIONS = {
+  admin: {
+    dashboard:true, leads:true, clients:true, tasks:true, team:true, branches:true,
+    scholarships:true, marketing:true, coursefinder:true, appointments:true,
+    payments:true, accounts:true, chat:true, blog:true, settings:true,
+    seeAllBranches:true, manageSalary:true, manageCommission:true,
+    approveDocuments:true, manageRoles:true, viewAgreements:true,
+  },
+  branch_manager: {
+    dashboard:true, leads:true, clients:true, tasks:true, team:true, branches:true,
+    scholarships:true, marketing:true, coursefinder:true, appointments:true,
+    payments:true, accounts:true, chat:true, blog:false, settings:false,
+    seeAllBranches:false, manageSalary:true, manageCommission:false,
+    approveDocuments:true, manageRoles:false, viewAgreements:true,
+  },
+  team_member: {
+    dashboard:true, leads:true, clients:true, tasks:true, team:false, branches:false,
+    scholarships:true, marketing:false, coursefinder:true, appointments:true,
+    payments:false, accounts:true, chat:true, blog:false, settings:false,
+    seeAllBranches:false, manageSalary:false, manageCommission:false,
+    approveDocuments:true, manageRoles:false, viewAgreements:true,
+  },
+  student: {
+    dashboard:true, leads:false, clients:false, tasks:false, team:false, branches:false,
+    scholarships:true, marketing:false, coursefinder:true, appointments:true,
+    payments:true, accounts:false, chat:true, blog:false, settings:false,
+    seeAllBranches:false, manageSalary:false, manageCommission:false,
+    approveDocuments:false, manageRoles:false, viewAgreements:true,
+  },
+};
+
+export const DEFAULT_POSITIONS = [
+  "Counselor", "Senior Counselor", "Admission Officer", "Visa Officer",
+  "Documentation Officer", "Marketing Executive", "Branch Manager",
+  "Accountant", "Front Desk", "IT Support",
+];
+
+export const LEAD_STATUSES = ["New","Contacted","Counseling","Interested","Documents","Ready to Convert","Converted","Lost"];
+export const LEAD_STATUS_COLOR = {
+  "New":"#5A7090","Contacted":"#0080FF","Counseling":"#FFC107","Interested":"#00C896",
+  "Documents":"#9C5CFF","Ready to Convert":"#FF9800","Converted":"#4CAF50","Lost":"#F44336",
+};
+
+export const APPLICATION_STAGES = [
+  "Document Collection","Documents Verified","University Applied",
+  "Offer Received","Offer Accepted","CAS/COE Issued","Enrolled",
+];
+
+export const VISA_STAGES = [
+  "Visa Prep","Documents Ready","Financial Docs","Application Submitted",
+  "Biometrics/Interview","Visa Decision","Visa Approved",
+];
+
+export const DOC_STATUS = {
+  pending:  { label:"Pending Upload",   color:"#5A7090" },
+  uploaded: { label:"Uploaded",         color:"#0080FF" },
+  review:   { label:"Under Review",     color:"#FFC107" },
+  approved: { label:"Approved",         color:"#4CAF50" },
+  rejected: { label:"Rejected",         color:"#F44336" },
+};
+
+export const DEFAULT_APP_DOCS = [
+  { name:"Passport", note:"সব পাতা স্পষ্ট, মেয়াদ কমপক্ষে ৬ মাস থাকতে হবে।", required:true },
+  { name:"Academic Transcripts", note:"সব সেমিস্টার/বছরের নম্বরপত্র, attested।", required:true },
+  { name:"Certificates", note:"SSC, HSC/সমমান সব সার্টিফিকেট।", required:true },
+  { name:"IELTS/English Test", note:"বৈধ score report, মেয়াদ ২ বছরের মধ্যে।", required:true },
+  { name:"Statement of Purpose (SOP)", note:"কেন এই কোর্স/university — ৫০০-১০০০ শব্দ।", required:true },
+  { name:"Recommendation Letters", note:"২টি — শিক্ষক/নিয়োগকর্তার কাছ থেকে।", required:false },
+  { name:"CV/Resume", note:"সর্বশেষ, ১-২ পাতা।", required:false },
+  { name:"Bank Statement", note:"টিউশন+খরচ কভার করার মতো, ২৮ দিন পুরনো।", required:true },
+];
+
+export const DEFAULT_VISA_DOCS = [
+  { name:"Valid Passport", note:"মেয়াদ পুরো কোর্স সময় + ৬ মাস।", required:true },
+  { name:"CAS/COE/Offer Letter", note:"University থেকে official।", required:true },
+  { name:"Financial Proof", note:"ব্যাংক ব্যালেন্স/loan/sponsor।", required:true },
+  { name:"Tuition Payment Proof", note:"প্রথম কিস্তি/deposit রসিদ।", required:true },
+  { name:"Visa Application Form", note:"অনলাইন পূরণ করে print।", required:true },
+  { name:"Visa Fee Payment", note:"ফি জমার রসিদ।", required:true },
+  { name:"Medical/TB Certificate", note:"অনুমোদিত ক্লিনিক থেকে।", required:true },
+  { name:"Biometrics Appointment", note:"VFS/embassy বুকিং।", required:false },
+];
+
+export const COUNTRIES = ["UK","USA","Canada","Australia","Germany","Ireland","Korea","Belgium","Japan","Sweden","New Zealand","Other"];
+
+export const DEFAULT_COMMISSION_RULES = {
+  UK:        { type:"fixed", amount:15000, currency:"BDT" },
+  USA:       { type:"fixed", amount:20000, currency:"BDT" },
+  Canada:    { type:"fixed", amount:18000, currency:"BDT" },
+  Australia: { type:"fixed", amount:18000, currency:"BDT" },
+  Germany:   { type:"fixed", amount:12000, currency:"BDT" },
+  Korea:     { type:"fixed", amount:10000, currency:"BDT" },
+  Other:     { type:"percent", amount:10,  currency:"BDT" },
+};
+
+export const DEFAULT_PAYROLL_RULES = {
+  latePerMinute: 20,
+  gracePeriodMinutes: 15,
+  leaveWithoutNoticeCut: 1000,
+  noticeRequiredDays: 1,
+  officeStartTime: "10:00",
+  officeEndTime: "18:00",
+  bonusOnTarget: 5000,
+  workingDaysPerMonth: 26,
+};
+
+export const DEFAULT_BRANCH_REVENUE_SHARE = 15;
+
+export const EXPENSE_CATEGORIES = [
+  "Office Rent","Utilities","Salaries","Inventory","Digital Marketing",
+  "Offline Marketing","Travel","Software/Tools","Miscellaneous",
+];
+
+export const PAYMENT_METHODS = ["SSLCommerz","bKash","Nagad","Bank Transfer","Cash","Card"];
+export const PAYMENT_PURPOSES = ["Service Charge","Application Fee","Visa Fee","Tuition Deposit","Consultation","Other"];
+
+export const SOCIAL_PLATFORMS = [
+  { key:"facebook_group", label:"Facebook Group", icon:"👥", color:"#1877F2" },
+  { key:"facebook_page",  label:"Facebook Page",  icon:"📘", color:"#1877F2" },
+  { key:"whatsapp_group", label:"WhatsApp Group", icon:"💬", color:"#25D366" },
+  { key:"youtube",        label:"YouTube",        icon:"▶️", color:"#FF0000" },
+  { key:"instagram",      label:"Instagram",      icon:"📷", color:"#E4405F" },
+  { key:"linkedin",       label:"LinkedIn",       icon:"💼", color:"#0A66C2" },
+  { key:"tiktok",         label:"TikTok",         icon:"🎵", color:"#000000" },
+];
+
+export const COLLECTIONS = {
+  profiles:      "profiles",
+  leads:         "leads",
+  clients:       "clients",
+  applications:  "applications",
+  visaApps:      "visaApplications",
+  documents:     "documents",
+  tasks:         "tasks",
+  branches:      "branches",
+  scholarships:  "scholarships",
+  courses:       "courses",
+  banners:       "banners",
+  utmLinks:      "utmLinks",
+  appointments:  "appointments",
+  payments:      "payments",
+  invoices:      "invoices",
+  salaries:      "salaries",
+  commissions:   "commissions",
+  expenses:      "expenses",
+  agreements:    "agreements",
+  attendance:    "attendance",
+  messages:      "messages",
+  blogs:         "blogs",
+  notifications: "notifications",
+  settings:      "settings",
+  activityLog:   "activityLog",
+};
+
+export const DEFAULT_SETTINGS = {
+  companyName: "Student Council",
+  permissions: DEFAULT_PERMISSIONS,
+  positions: DEFAULT_POSITIONS,
+  commissionRules: DEFAULT_COMMISSION_RULES,
+  payrollRules: DEFAULT_PAYROLL_RULES,
+  branchRevenueShare: DEFAULT_BRANCH_REVENUE_SHARE,
+  expenseCategories: EXPENSE_CATEGORIES,
+  scholarshipScrapeMode: "country",
+  chatEnabled: true,
+  socialLinks: {
+    facebook_group: "", facebook_page: "", whatsapp_group: "",
+    youtube: "", instagram: "", linkedin: "", tiktok: "",
+  },
+  youtubeVideos: [],
+  sslcommerz: { storeId: "", storebet: "", sandbox: true },
+  zoom: { apiKey: "", apiSecret: "" },
+  updatedAt: null,
+};
+
+export const uid = () => `${Date.now()}-${Math.random().toString(36).slice(2,7)}`;
+export const nowISO = () => new Date().toISOString();
+
+export const fmtDate = (iso) => {
+  if(!iso) return "—";
+  try { return new Date(iso).toLocaleDateString("en-GB",{day:"2-digit",month:"short",year:"numeric"}); }
+  catch { return iso; }
+};
+export const fmtDateTime = (iso) => {
+  if(!iso) return "—";
+  try {
+    const d = new Date(iso);
+    return d.toLocaleDateString("en-GB",{day:"2-digit",month:"short"}) + " " +
+           d.toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"});
+  } catch { return iso; }
+};
+export const daysLeft = (dl) => { if(!dl) return null; return Math.ceil((new Date(dl)-new Date())/86400000); };
+export const fmtMoney = (amount, currency="BDT") => {
+  if(amount==null || amount==="") return "—";
+  const n = Number(amount);
+  if(isNaN(n)) return amount;
+  return `${currency} ${n.toLocaleString("en-US")}`;
+};
