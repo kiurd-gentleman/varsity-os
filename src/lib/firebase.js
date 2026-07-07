@@ -1,6 +1,9 @@
+// VarsityOS · Firebase Setup
+// Database (Firestore) + Login (Auth) + File Upload (Storage)
 import { initializeApp } from "firebase/app";
 import { getFirestore } from "firebase/firestore";
 import { getAuth } from "firebase/auth";
+import { getStorage } from "firebase/storage";
 
 const firebaseConfig = {
   apiKey: "AIzaSyDt7s5HC50TN9Q3xBOFMpPSF-NCPb5r20g",
@@ -12,6 +15,8 @@ const firebaseConfig = {
 };
 
 const app = initializeApp(firebaseConfig);
+
 export const db = getFirestore(app);
 export const auth = getAuth(app);
+export const storage = getStorage(app);
 export default app;
