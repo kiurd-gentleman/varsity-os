@@ -1,1 +1,74 @@
+// VarsityOS · Auth Context
+// পুরো app কে জানায়: কে login করেছে, role কী, permission কী।
+// ═══════════════════════════════════════════════════════════════
+import { createContext, useContext, useState, useEffect } from "react";
+import { auth } from "../lib/firebase";
+import { signInWithEmailAndPassword, signOut, onAuthStateChanged } from "firebase/auth";
+import { getAll, loadSettings, getWhere } from "../lib/firestore-helpers";
+import { COLLECTIONS, DEFAULT_PERMISSIONS } from "../lib/datamodel";
 
+const AuthContext = createContext(null);
+export const useAuth = () => useContext(AuthContext);
+
+export function AuthProvider({ children }) {
+  const [user, setUser] = useState(null);
+  const [profile, setProfile] = useState(null);
+  const [settings, setSettings] = useState(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    let unsubProfile = null;
+
+    const unsub = onAuthStateChanged(auth, async (fbUser) => {
+      setLoading(true);
+      const s = await loadSettings();
+      setSettings(s);
+
+      if (fbUser) {
+        setUser(fbUser);
+        const profiles = await getAll(COLLECTIONS.profiles);
+        const p = profiles.find(x => (x.email || "").toLowerCase() === (fbUser.email || "").toLowerCase());
+        if (p) {
+          setProfile(p);
+        } else {
+          setProfile({ name: fbUser.email, email: fbUser.email, role: "student", branch: "" });
+        }
+      } else {
+        setUser(null);
+        setProfile(null);
+      }
+      setLoading(false);
+    });
+
+    return () => { unsub(); if (unsubProfile) unsubProfile(); };
+  }, []);
+
+  const login = async (email, password) => {
+    await signInWithEmailAndPassword(auth, email.trim(), password);
+  };
+
+  const logout = async () => {
+    await signOut(auth);
+    setProfile(null);
+  };
+
+  const perms = (() => {
+    const role = profile?.role || "student";
+    const fromSettings = settings?.permissions?.[role];
+    return fromSettings || DEFAULT_PERMISSIONS[role] || DEFAULT_PERMISSIONS.student;
+  })();
+
+  const can = (key) => !!perms[key];
+
+  const value = {
+    user, profile, settings, setSettings, loading,
+    login, logout, perms, can,
+    role: profile?.role || null,
+    isAdmin: profile?.role === "admin",
+    isBranchManager: profile?.role === "branch_manager",
+    isTeamMember: profile?.role === "team_member",
+    isStudent: profile?.role === "student",
+  };
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+}
