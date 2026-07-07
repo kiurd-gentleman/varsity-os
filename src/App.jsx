@@ -1,30 +1,54 @@
-// VarsityOS · Main App (Router)
-// ট্রাফিক পুলিশ — কে login করেছে দেখে ঠিক করে কোথায় পাঠাবে।
-// ═══════════════════════════════════════════════════════════════
+// VarsityOS · Main App (Router + Layout)
 import { useState } from "react";
 import { AuthProvider, useAuth } from "./contexts/AuthContext";
 import { THEMES } from "./lib/theme";
 import LoginPage from "./auth/LoginPage";
+import AppLayout from "./layout/AppLayout";
+import Dashboard from "./modules/Dashboard";
 
-function ComingSoon({ role, themeKey }) {
+function ModulePlaceholder({ name, icon, step, themeKey }) {
   const C = THEMES[themeKey];
-  const { profile, logout } = useAuth();
-  const roleLabel = { admin:"👑 Admin", branch_manager:"🏢 Branch Manager", team_member:"👤 Team Member", student:"🎓 Student" };
   return (
-    <div style={{ background:C.bg, minHeight:"100vh", color:C.text, fontFamily:"Inter,sans-serif", display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"center", padding:20, textAlign:"center" }}>
-      <div style={{ fontSize:50, marginBottom:16 }}>🎉</div>
-      <div style={{ fontWeight:900, fontSize:24, marginBottom:8 }}>Login সফল!</div>
-      <div style={{ fontSize:15, color:C.muted, marginBottom:4 }}>স্বাগতম, {profile?.name}</div>
-      <div style={{ fontSize:14, marginBottom:24 }}>আপনি এখন <span style={{ color:C.accent, fontWeight:700 }}>{roleLabel[role]||role}</span> হিসেবে ঢুকেছেন</div>
-      <div style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:12, padding:20, maxWidth:440, marginBottom:20 }}>
-        <div style={{ fontSize:13, color:C.muted, lineHeight:1.8 }}>
-          ✅ ধাপ ৩ শেষ — Login system কাজ করছে!<br/>
-          পরের ধাপে আপনার সম্পূর্ণ <b style={{ color:C.text }}>{roleLabel[role]}</b> Dashboard আসবে —<br/>
-          Leads, Clients, Tasks, Payments, Accounts সহ সব।
+    <div style={{ textAlign:"center", padding:"50px 20px", color:C.text }}>
+      <div style={{ fontSize:44, marginBottom:14 }}>{icon}</div>
+      <div style={{ fontWeight:800, fontSize:20, marginBottom:8 }}>{name}</div>
+      <div style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:12, padding:20, maxWidth:420, margin:"0 auto" }}>
+        <div style={{ fontSize:13, color:C.muted, lineHeight:1.7 }}>
+          এই module <b style={{ color:C.accent }}>ধাপ {step}</b> এ তৈরি হবে।<br/>
+          এখন আমরা ধাপে ধাপে এগোচ্ছি — শীঘ্রই এটা সম্পূর্ণ কাজ করবে।
         </div>
       </div>
-      <button onClick={logout} style={{ background:`${C.red}20`, color:C.red, border:"none", borderRadius:8, padding:"9px 18px", fontWeight:700, cursor:"pointer", fontFamily:"inherit", fontSize:13 }}>🚪 Logout</button>
     </div>
+  );
+}
+
+const MODULE_INFO = {
+  leads:        { name:"Leads", icon:"🧲", step:5 },
+  clients:      { name:"Client Management", icon:"🎓", step:6 },
+  tasks:        { name:"Task", icon:"🗂️", step:5 },
+  team:         { name:"Team", icon:"👥", step:7 },
+  branches:     { name:"Branches", icon:"🏢", step:7 },
+  scholarships: { name:"Scholarship", icon:"🎓", step:8 },
+  marketing:    { name:"Marketing", icon:"📣", step:9 },
+  coursefinder: { name:"Course Finder", icon:"🔗", step:10 },
+  appointments: { name:"Appointment", icon:"📅", step:11 },
+  payments:     { name:"Payments", icon:"💳", step:12 },
+  accounts:     { name:"Accounts", icon:"💰", step:13 },
+  chat:         { name:"Chat", icon:"💬", step:17 },
+  blog:         { name:"Blog", icon:"📝", step:19 },
+  settings:     { name:"Settings", icon:"⚙️", step:20 },
+};
+
+function Dashboards({ themeKey, setThemeKey }) {
+  const [active, setActive] = useState("dashboard");
+
+  return (
+    <AppLayout themeKey={themeKey} setThemeKey={setThemeKey} active={active} setActive={setActive}>
+      {active==="dashboard" && <Dashboard themeKey={themeKey} />}
+      {active!=="dashboard" && MODULE_INFO[active] && (
+        <ModulePlaceholder {...MODULE_INFO[active]} themeKey={themeKey} />
+      )}
+    </AppLayout>
   );
 }
 
@@ -40,7 +64,7 @@ function Router({ themeKey, setThemeKey }) {
 
   if (!user || !profile) return <LoginPage themeKey={themeKey} setThemeKey={setThemeKey} />;
 
-  return <ComingSoon role={profile.role} themeKey={themeKey} />;
+  return <Dashboards themeKey={themeKey} setThemeKey={setThemeKey} />;
 }
 
 export default function App() {
