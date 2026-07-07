@@ -1,0 +1,75 @@
+// VarsityOS · Login Page
+import { useState } from "react";
+import { useAuth } from "../contexts/AuthContext";
+import { THEMES, mkInp, mkBtn, mkCard } from "../lib/theme";
+
+export default function LoginPage({ themeKey, setThemeKey }) {
+  const C = THEMES[themeKey];
+  const inp = mkInp(C); const btn = mkBtn(C); const card = mkCard(C);
+  const { login } = useAuth();
+
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [err, setErr] = useState("");
+  const [loading, setLoading] = useState(false);
+
+  const doLogin = async () => {
+    if (!email || !password) { setErr("Email ও Password দুটোই দিন"); return; }
+    setLoading(true); setErr("");
+    try {
+      await login(email, password);
+    } catch (e) {
+      const code = e?.code || "";
+      if (code.includes("invalid-credential") || code.includes("wrong-password") || code.includes("user-not-found"))
+        setErr("❌ Email বা Password ভুল।");
+      else if (code.includes("too-many-requests"))
+        setErr("⏳ অনেকবার চেষ্টা হয়েছে। একটু পরে আবার চেষ্টা করুন।");
+      else setErr("❌ Login সমস্যা: " + (e?.message || "আবার চেষ্টা করুন"));
+    }
+    setLoading(false);
+  };
+
+  return (
+    <div style={{ background:C.bg, minHeight:"100vh", display:"flex", alignItems:"center", justifyContent:"center", fontFamily:"Inter,sans-serif", color:C.text, padding:20 }}>
+      <div style={{ ...card({ padding:34, width:"100%", maxWidth:400, border:`1px solid ${C.accent}44` }) }}>
+        <div style={{ textAlign:"center", marginBottom:26 }}>
+          <div style={{ width:64, height:64, background:`linear-gradient(135deg,${C.accent},${C.accent2})`, borderRadius:18, display:"flex", alignItems:"center", justifyContent:"center", fontSize:32, margin:"0 auto 14px" }}>🎓</div>
+          <div style={{ fontWeight:900, fontSize:24 }}>VarsityOS</div>
+          <div style={{ fontSize:12, color:C.muted, marginTop:4 }}>Student Council · Study Abroad System</div>
+        </div>
+
+        <div style={{ marginBottom:12 }}>
+          <div style={{ fontSize:11, color:C.muted, marginBottom:5 }}>Email Address</div>
+          <input value={email} onChange={e=>setEmail(e.target.value)} onKeyDown={e=>e.key==="Enter"&&doLogin()} placeholder="your@email.com" style={inp()} autoComplete="username"/>
+        </div>
+        <div style={{ marginBottom:18 }}>
+          <div style={{ fontSize:11, color:C.muted, marginBottom:5 }}>Password</div>
+          <input type="password" value={password} onChange={e=>setPassword(e.target.value)} onKeyDown={e=>e.key==="Enter"&&doLogin()} placeholder="••••••••" style={inp()} autoComplete="current-password"/>
+        </div>
+
+        {err && <div style={{ color:C.red, fontSize:12, marginBottom:14, lineHeight:1.5 }}>{err}</div>}
+
+        <button onClick={doLogin} disabled={loading} style={{ ...btn(C.accent,true), width:"100%", padding:"13px", fontSize:14, opacity:loading?0.6:1 }}>
+          {loading ? "⏳ প্রবেশ করছি..." : "প্রবেশ করুন →"}
+        </button>
+
+        <div style={{ marginTop:20, padding:14, background:C.card2, borderRadius:10, fontSize:11 }}>
+          <div style={{ fontWeight:700, color:C.muted, marginBottom:8 }}>এই System এ ঢুকতে পারবেন:</div>
+          {[["👑 Admin","সম্পূর্ণ নিয়ন্ত্রণ"],["🏢 Branch Manager","branch পরিচালনা"],["👤 Team Member","lead ও কাজ"],["🎓 Student","নিজের application"]].map(([r,d])=>(
+            <div key={r} style={{ display:"flex", justifyContent:"space-between", padding:"3px 0" }}>
+              <span style={{ color:C.text }}>{r}</span><span style={{ color:C.muted }}>{d}</span>
+            </div>
+          ))}
+        </div>
+
+        <div style={{ marginTop:16, textAlign:"center" }}>
+          <span style={{ fontSize:11, color:C.muted }}>Theme: </span>
+          {Object.entries(THEMES).map(([k,t])=>(
+            <button key={k} onClick={()=>setThemeKey(k)} title={t.name}
+              style={{ width:20, height:20, borderRadius:"50%", border:themeKey===k?`2px solid ${C.text}`:"2px solid transparent", background:`linear-gradient(135deg,${t.accent},${t.accent2})`, cursor:"pointer", marginLeft:5 }}/>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
