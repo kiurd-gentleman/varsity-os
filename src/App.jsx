@@ -7,6 +7,7 @@ import AppLayout from "./layout/AppLayout";
 import Dashboard from "./modules/Dashboard";
 import Leads from "./modules/Leads";
 import Tasks from "./modules/Tasks";
+import Clients from "./modules/Clients";
 
 function ModulePlaceholder({ name, icon, step, themeKey }) {
   const C = THEMES[themeKey];
@@ -25,7 +26,6 @@ function ModulePlaceholder({ name, icon, step, themeKey }) {
 }
 
 const MODULE_INFO = {
-  clients:      { name:"Client Management", icon:"🎓", step:6 },
   team:         { name:"Team", icon:"👥", step:7 },
   branches:     { name:"Branches", icon:"🏢", step:7 },
   scholarships: { name:"Scholarship", icon:"🎓", step:8 },
@@ -46,6 +46,7 @@ function Dashboards({ themeKey, setThemeKey }) {
     <AppLayout themeKey={themeKey} setThemeKey={setThemeKey} active={active} setActive={setActive}>
       {active==="dashboard" && <Dashboard themeKey={themeKey} />}
       {active==="leads" && <Leads themeKey={themeKey} />}
+      {active==="clients" && <Clients themeKey={themeKey} />}
       {active==="tasks" && <Tasks themeKey={themeKey} />}
       {MODULE_INFO[active] && <ModulePlaceholder {...MODULE_INFO[active]} themeKey={themeKey} />}
     </AppLayout>
