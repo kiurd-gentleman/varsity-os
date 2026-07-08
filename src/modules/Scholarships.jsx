@@ -1,0 +1,224 @@
+// VarsityOS · Scholarships Module
+import { useState, useEffect, useMemo } from "react";
+import { useAuth } from "../contexts/AuthContext";
+import { THEMES, mkInp, mkBtn, mkCard } from "../lib/theme";
+import { getAll, add, update, archive, logActivity } from "../lib/firestore-helpers";
+import { COLLECTIONS, COUNTRIES, nowISO, fmtDate, daysLeft } from "../lib/datamodel";
+
+const LEVELS = ["Bachelor","Master","PhD","Diploma","Any Level"];
+const TAGS = ["Fully Funded","Partial","Merit-based","Need-based","IELTS Required","STEM","Business","Women Only","Country-specific"];
+
+const SAMPLE = [
+  { id:"s1", name:"Chevening Scholarship", university:"UK Government", country:"UK", amount:"Full funding", eligibility:"2 years work exp, leadership", level:"Master", deadline:"2026-11-01", link:"https://chevening.org", tags:["Fully Funded","Merit-based"], featured:true, sample:true },
+  { id:"s2", name:"DAAD Scholarship", university:"DAAD Germany", country:"Germany", amount:"€934/month", eligibility:"Bachelor degree", level:"Master", deadline:"2026-10-15", link:"https://daad.de", tags:["Fully Funded","STEM"], featured:false, sample:true },
+  { id:"s3", name:"KGSP Government", university:"Korean Government", country:"Korea", amount:"Full + ₩900,000/month", eligibility:"Under 40", level:"Any Level", deadline:"2026-09-01", link:"https://niied.go.kr", tags:["Fully Funded","Country-specific"], featured:true, sample:true },
+];
+
+export default function Scholarships({ themeKey }) {
+  const C = THEMES[themeKey];
+  const inp = mkInp(C); const btn = mkBtn(C); const card = mkCard(C);
+  const { profile, isAdmin, isBranchManager } = useAuth();
+  const canManage = isAdmin || isBranchManager;
+
+  const [loading, setLoading] = useState(true);
+  const [items, setItems] = useState([]);
+  const [tab, setTab] = useState("all");
+  const [search, setSearch] = useState("");
+  const [fCountry, setFCountry] = useState("সব");
+  const [showForm, setShowForm] = useState(false);
+  const [editId, setEditId] = useState(null);
+  const [toast, setToast] = useState(null);
+
+  const [aiQuery, setAiQuery] = useState("");
+  const [aiLoading, setAiLoading] = useState(false);
+  const [aiResults, setAiResults] = useState([]);
+  const [aiErr, setAiErr] = useState("");
+
+  const showToast = (msg,type="ok") => { setToast({msg,type}); setTimeout(()=>setToast(null),3000); };
+
+  const BLANK = { name:"", university:"", country:"UK", amount:"", eligibility:"", level:"Master", deadline:"", link:"", tags:[], featured:false, notes:"" };
+  const [form, setForm] = useState(BLANK);
+  const setF = (k,v)=>setForm(p=>({...p,[k]:v}));
+  const toggleTag = (t)=>setForm(p=>({...p, tags:p.tags.includes(t)?p.tags.filter(x=>x!==t):[...p.tags,t]}));
+
+  const reload = async () => {
+    const sc = await getAll(COLLECTIONS.scholarships);
+    setItems(sc.filter(s=>!s.archived));
+    setLoading(false);
+  };
+  useEffect(()=>{ reload(); }, []);
+
+  const displayed = items.length>0 ? items : SAMPLE;
+
+  const filtered = useMemo(()=>{
+    let list = displayed;
+    if (tab==="featured") list = list.filter(s=>s.featured);
+    if (tab==="expiring") list = list.filter(s=>{ const d=daysLeft(s.deadline); return d!==null&&d>=0&&d<=30; });
+    if (fCountry!=="সব") list = list.filter(s=>s.country===fCountry);
+    if (search.trim()) { const q=search.toLowerCase(); list=list.filter(s=>s.name.toLowerCase().includes(q)||s.university.toLowerCase().includes(q)); }
+    return [...list].sort((a,b)=>(daysLeft(a.deadline)??9999)-(daysLeft(b.deadline)??9999));
+  }, [displayed, tab, fCountry, search]);
+
+  const expiringCount = displayed.filter(s=>{ const d=daysLeft(s.deadline); return d!==null&&d>=0&&d<=30; }).length;
+
+  const save = async () => {
+    if (!form.name.trim()||!form.university.trim()) { showToast("নাম ও university দিন","err"); return; }
+    if (editId) { await update(COLLECTIONS.scholarships, editId, form); showToast("✅ আপডেট হয়েছে"); }
+    else { await add(COLLECTIONS.scholarships, {...form, archived:false}); await logActivity(profile?.id, profile?.name, "scholarship যোগ", form.name); showToast("✅ যোগ হয়েছে"); }
+    setShowForm(false); setEditId(null); setForm(BLANK);
+    await reload();
+  };
+  const startEdit = (s) => { setEditId(s.id); setForm({ name:s.name, university:s.university, country:s.country, amount:s.amount, eligibility:s.eligibility, level:s.level||"Master", deadline:s.deadline||"", link:s.link||"", tags:s.tags||[], featured:s.featured||false, notes:s.notes||"" }); setShowForm(true); setTab("all"); };
+  const doArchive = async (id) => { await archive(COLLECTIONS.scholarships, id); showToast("Archive হয়েছে"); await reload(); };
+
+  const aiSuggest = async () => {
+    if (!aiQuery.trim()) return;
+    setAiLoading(true); setAiErr(""); setAiResults([]);
+    try {
+      const resp = await fetch("https://api.anthropic.com/v1/messages", {
+        method:"POST", headers:{"Content-Type":"application/json"},
+        body: JSON.stringify({
+          model:"claude-sonnet-4-6", max_tokens:2000,
+          messages:[{ role:"user", content:`Suggest 4 real scholarships for Bangladeshi students matching: "${aiQuery}". Return ONLY JSON array (no markdown): [{"name":"","university":"","country":"","amount":"","eligibility":"","level":"","deadline":"YYYY-MM-DD","link":"","tags":[]}]` }],
+        })
+      });
+      const d = await resp.json();
+      const text = d.content?.[0]?.text || "";
+      const arr = JSON.parse(text.replace(/```json|```/g,"").trim());
+      setAiResults(arr.map(a=>({ ...a, _id:Math.random().toString(36).slice(2) })));
+    } catch(e) { setAiErr("AI suggestion ব্যর্থ। আবার চেষ্টা করুন।"); }
+    setAiLoading(false);
+  };
+
+  const addFromAi = async (s) => {
+    await add(COLLECTIONS.scholarships, {
+      name:s.name, university:s.university, country:s.country||"Other", amount:s.amount||"",
+      eligibility:s.eligibility||"", level:s.level||"Any Level", deadline:s.deadline||"",
+      link:s.link||"", tags:s.tags||[], featured:false, archived:false, addedByAi:true,
+    });
+    await logActivity(profile?.id, profile?.name, "AI scholarship যোগ", s.name);
+    setAiResults(prev=>prev.filter(x=>x._id!==s._id));
+    showToast(`✅ ${s.name} যোগ হয়েছে`);
+    await reload();
+  };
+
+  if (loading) return <div style={{ color:C.muted, textAlign:"center", padding:40 }}>🎓 Scholarships load হচ্ছে...</div>;
+
+  return (
+    <div>
+      {toast && <div style={{ position:"fixed", top:70, right:16, zIndex:9999, background:toast.type==="err"?C.red:C.accent, color:"#fff", borderRadius:10, padding:"11px 18px", fontWeight:700, fontSize:13 }}>{toast.msg}</div>}
+
+      <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fit,minmax(110px,1fr))", gap:10, marginBottom:14 }}>
+        {[["মোট",displayed.length,C.accent2],["Featured",displayed.filter(s=>s.featured).length,C.yellow],["শীঘ্রই শেষ",expiringCount,C.red]].map(([l,v,col])=>(
+          <div key={l} style={{ ...card({ padding:12, textAlign:"center", border:`1px solid ${col}44` }) }}>
+            <div style={{ fontSize:11, color:C.muted }}>{l}</div>
+            <div style={{ fontSize:22, fontWeight:800, color:col, marginTop:2 }}>{v}</div>
+          </div>
+        ))}
+      </div>
+
+      <div style={{ display:"flex", gap:4, marginBottom:12, flexWrap:"wrap", alignItems:"center" }}>
+        {[["all","🌍 সব"],["featured","⭐ Featured"],["expiring","⏰ শীঘ্রই শেষ"]].map(([k,l])=>(
+          <button key={k} onClick={()=>setTab(k)} style={btn(k==="expiring"?C.red:k==="featured"?C.yellow:C.accent, tab===k, true)}>{l}</button>
+        ))}
+        {canManage && <button onClick={()=>setTab("ai")} style={btn(C.purple, tab==="ai", true)}>🤖 AI খুঁজুন</button>}
+        {canManage && tab!=="ai" && <button onClick={()=>{ setShowForm(!showForm); setEditId(null); setForm(BLANK); }} style={{ ...btn(C.accent, showForm, true), marginLeft:"auto" }}>+ যোগ</button>}
+      </div>
+
+      {tab==="ai" && canManage && (
+        <div style={{ ...card({ padding:16, marginBottom:14, border:`1px solid ${C.purple}44` }) }}>
+          <div style={{ fontWeight:700, color:C.purple, marginBottom:8 }}>🤖 AI Scholarship Finder</div>
+          <div style={{ fontSize:11, color:C.muted, marginBottom:10 }}>country/university/course লিখুন — AI খুঁজে দেবে, আপনি approve করলে যোগ হবে।</div>
+          <div style={{ display:"flex", gap:8, marginBottom:10 }}>
+            <input value={aiQuery} onChange={e=>setAiQuery(e.target.value)} onKeyDown={e=>e.key==="Enter"&&aiSuggest()} placeholder="যেমন: UK Master fully funded, Canada engineering..." style={inp({ flex:1 })}/>
+            <button onClick={aiSuggest} disabled={aiLoading} style={{ ...btn(C.purple,true), opacity:aiLoading?0.6:1 }}>{aiLoading?"⏳":"🔍 খুঁজুন"}</button>
+          </div>
+          {aiErr && <div style={{ color:C.red, fontSize:12, marginBottom:8 }}>⚠️ {aiErr}</div>}
+          {aiResults.map(s=>(
+            <div key={s._id} style={{ background:C.card2, borderRadius:10, padding:12, marginBottom:8, border:`1px solid ${C.purple}22` }}>
+              <div style={{ display:"flex", justifyContent:"space-between", flexWrap:"wrap", gap:8 }}>
+                <div style={{ flex:1 }}>
+                  <div style={{ fontWeight:700, fontSize:13 }}>{s.name}</div>
+                  <div style={{ fontSize:11, color:C.muted }}>{s.university} · {s.country} · {s.level}</div>
+                  <div style={{ fontSize:12, color:C.accent, fontWeight:600, marginTop:2 }}>{s.amount}</div>
+                  <div style={{ fontSize:11, color:C.muted }}>{s.eligibility}</div>
+                  {s.deadline && <div style={{ fontSize:11, color:C.muted }}>Deadline: {s.deadline}</div>}
+                </div>
+                <button onClick={()=>addFromAi(s)} style={btn(C.accent,true,true)}>✅ যোগ করুন</button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {showForm && tab!=="ai" && (
+        <div style={{ ...card({ padding:16, marginBottom:14, border:`1px solid ${C.accent}` }) }}>
+          <div style={{ fontWeight:700, color:C.accent, marginBottom:12 }}>{editId?"✏️ Edit":"+ নতুন"} Scholarship</div>
+          <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fit,minmax(150px,1fr))", gap:10, marginBottom:10 }}>
+            <div style={{ gridColumn:"1/-1" }}><div style={{ fontSize:11, color:C.muted, marginBottom:3 }}>নাম *</div><input value={form.name} onChange={e=>setF("name",e.target.value)} style={inp()}/></div>
+            <div><div style={{ fontSize:11, color:C.muted, marginBottom:3 }}>University *</div><input value={form.university} onChange={e=>setF("university",e.target.value)} style={inp()}/></div>
+            <div><div style={{ fontSize:11, color:C.muted, marginBottom:3 }}>Country</div><select value={form.country} onChange={e=>setF("country",e.target.value)} style={inp()}>{COUNTRIES.map(c=><option key={c}>{c}</option>)}</select></div>
+            <div><div style={{ fontSize:11, color:C.muted, marginBottom:3 }}>Amount</div><input value={form.amount} onChange={e=>setF("amount",e.target.value)} style={inp()}/></div>
+            <div><div style={{ fontSize:11, color:C.muted, marginBottom:3 }}>Level</div><select value={form.level} onChange={e=>setF("level",e.target.value)} style={inp()}>{LEVELS.map(l=><option key={l}>{l}</option>)}</select></div>
+            <div><div style={{ fontSize:11, color:C.muted, marginBottom:3 }}>Deadline</div><input type="date" value={form.deadline} onChange={e=>setF("deadline",e.target.value)} style={inp()}/></div>
+            <div><div style={{ fontSize:11, color:C.muted, marginBottom:3 }}>Link</div><input value={form.link} onChange={e=>setF("link",e.target.value)} style={inp()}/></div>
+            <div style={{ gridColumn:"1/-1" }}><div style={{ fontSize:11, color:C.muted, marginBottom:3 }}>Eligibility</div><input value={form.eligibility} onChange={e=>setF("eligibility",e.target.value)} style={inp()}/></div>
+          </div>
+          <div style={{ marginBottom:10 }}>
+            <div style={{ fontSize:11, color:C.muted, marginBottom:6 }}>Tags</div>
+            <div style={{ display:"flex", gap:6, flexWrap:"wrap" }}>
+              {TAGS.map(t=><button key={t} onClick={()=>toggleTag(t)} style={{ padding:"3px 10px", borderRadius:6, border:"none", cursor:"pointer", fontFamily:"inherit", fontSize:11, fontWeight:600, background:form.tags.includes(t)?C.accent2:`${C.accent2}18`, color:form.tags.includes(t)?"#fff":C.accent2 }}>{t}</button>)}
+            </div>
+          </div>
+          <label style={{ display:"flex", gap:6, alignItems:"center", cursor:"pointer", fontSize:13, marginBottom:12 }}><input type="checkbox" checked={form.featured} onChange={e=>setF("featured",e.target.checked)}/> ⭐ Featured</label>
+          <div style={{ display:"flex", gap:8 }}><button onClick={save} style={btn(C.accent,true)}>✅ Save</button><button onClick={()=>{ setShowForm(false); setEditId(null); }} style={btn(C.muted)}>বাতিল</button></div>
+        </div>
+      )}
+
+      {tab!=="ai" && (
+        <div style={{ display:"flex", gap:8, flexWrap:"wrap", marginBottom:12, alignItems:"center" }}>
+          <input value={search} onChange={e=>setSearch(e.target.value)} placeholder="🔍 Search..." style={inp({ width:150 })}/>
+          <select value={fCountry} onChange={e=>setFCountry(e.target.value)} style={inp({ width:130 })}><option>সব</option>{COUNTRIES.map(c=><option key={c}>{c}</option>)}</select>
+          {items.length===0 && <span style={{ fontSize:11, color:C.orange }}>নমুনা দেখাচ্ছে — যোগ করলে আপনারটা আসবে</span>}
+        </div>
+      )}
+
+      {tab!=="ai" && (
+        <div style={{ display:"flex", flexDirection:"column", gap:10 }}>
+          {filtered.map((s,i)=>{
+            const dl = daysLeft(s.deadline);
+            const urgent = dl!==null && dl>=0 && dl<=30;
+            return (
+              <div key={s.id||i} style={{ ...card({ padding:14, border:`1px solid ${s.featured?C.yellow:urgent?C.red+"55":C.border}` }) }}>
+                <div style={{ display:"flex", gap:10, alignItems:"flex-start", flexWrap:"wrap" }}>
+                  <div style={{ flex:1, minWidth:180 }}>
+                    {s.featured && <span style={{ background:`${C.yellow}22`, color:C.yellow, fontSize:10, fontWeight:700, borderRadius:4, padding:"1px 7px", marginRight:6 }}>⭐ Featured</span>}
+                    {urgent && <span style={{ background:`${C.red}22`, color:C.red, fontSize:10, fontWeight:700, borderRadius:4, padding:"1px 7px" }}>🔥 Urgent</span>}
+                    {s.addedByAi && <span style={{ background:`${C.purple}22`, color:C.purple, fontSize:10, fontWeight:700, borderRadius:4, padding:"1px 7px", marginLeft:6 }}>🤖 AI</span>}
+                    <div style={{ fontWeight:800, fontSize:14, marginTop:4 }}>{s.name}</div>
+                    <div style={{ fontSize:12, color:C.muted, marginTop:2 }}>{s.university} · {s.country} · {s.level}</div>
+                    <div style={{ fontSize:15, fontWeight:700, color:C.accent, marginTop:4 }}>{s.amount}</div>
+                    <div style={{ fontSize:11, color:C.muted, marginTop:2 }}>{s.eligibility}</div>
+                    <div style={{ display:"flex", gap:4, flexWrap:"wrap", marginTop:6 }}>{s.tags?.map(t=><span key={t} style={{ background:`${C.muted}18`, color:C.muted, fontSize:10, borderRadius:4, padding:"1px 6px" }}>{t}</span>)}</div>
+                  </div>
+                  <div style={{ textAlign:"right", flexShrink:0 }}>
+                    {dl===null ? null : dl<0 ? <span style={{ color:C.muted, fontSize:11, textDecoration:"line-through" }}>Expired</span> : (
+                      <span style={{ background:`${dl<=7?C.red:dl<=30?C.yellow:C.accent}18`, color:dl<=7?C.red:dl<=30?C.yellow:C.accent, borderRadius:6, padding:"3px 9px", fontSize:11, fontWeight:700, display:"block", textAlign:"center" }}>
+                        {dl===0?"আজ!":dl===1?"আগামীকাল!":`${dl}d বাকি`}<br/><span style={{ fontWeight:400, fontSize:10 }}>{fmtDate(s.deadline)}</span>
+                      </span>
+                    )}
+                    <div style={{ display:"flex", gap:6, marginTop:8, flexWrap:"wrap", justifyContent:"flex-end" }}>
+                      {s.link && <a href={s.link} target="_blank" rel="noreferrer" style={{ ...btn(C.accent2,true,true), textDecoration:"none" }}>🌐 Apply</a>}
+                      {canManage && !s.sample && <><button onClick={()=>startEdit(s)} style={btn(C.yellow,false,true)}>✏️</button><button onClick={()=>doArchive(s.id)} style={btn(C.muted,false,true)}>📦</button></>}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+          {filtered.length===0 && <div style={{ ...card({ padding:40, textAlign:"center", color:C.muted }) }}>কোনো scholarship পাওয়া যায়নি।</div>}
+        </div>
+      )}
+    </div>
+  );
+}
