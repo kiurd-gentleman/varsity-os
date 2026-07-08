@@ -10,6 +10,7 @@ export default function LoginPage({ themeKey, setThemeKey }) {
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPw, setShowPw] = useState(false);
   const [err, setErr] = useState("");
   const [loading, setLoading] = useState(false);
 
@@ -44,7 +45,28 @@ export default function LoginPage({ themeKey, setThemeKey }) {
         </div>
         <div style={{ marginBottom:18 }}>
           <div style={{ fontSize:11, color:C.muted, marginBottom:5 }}>Password</div>
-          <input type="password" value={password} onChange={e=>setPassword(e.target.value)} onKeyDown={e=>e.key==="Enter"&&doLogin()} placeholder="••••••••" style={inp()} autoComplete="current-password"/>
+          <div style={{ position:"relative" }}>
+            <input
+              type={showPw ? "text" : "password"}
+              value={password}
+              onChange={e=>setPassword(e.target.value)}
+              onKeyDown={e=>e.key==="Enter"&&doLogin()}
+              placeholder="••••••••"
+              style={inp({ paddingRight:42 })}
+              autoComplete="current-password"
+            />
+            <button
+              type="button"
+              onClick={()=>setShowPw(p=>!p)}
+              aria-label={showPw ? "Password লুকান" : "Password দেখান"}
+              style={{
+                position:"absolute", right:6, top:"50%", transform:"translateY(-50%)",
+                background:"transparent", border:"none", cursor:"pointer",
+                color:C.muted, fontSize:16, padding:6, lineHeight:1,
+              }}>
+              {showPw ? "🙈" : "👁️"}
+            </button>
+          </div>
         </div>
 
         {err && <div style={{ color:C.red, fontSize:12, marginBottom:14, lineHeight:1.5 }}>{err}</div>}
