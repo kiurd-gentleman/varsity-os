@@ -5,6 +5,7 @@ import { THEMES } from "./lib/theme";
 import LoginPage from "./auth/LoginPage";
 import AppLayout from "./layout/AppLayout";
 import Dashboard from "./modules/Dashboard";
+import StudentDashboard from "./modules/StudentDashboard";
 import Leads from "./modules/Leads";
 import Tasks from "./modules/Tasks";
 import Clients from "./modules/Clients";
@@ -41,10 +42,11 @@ const MODULE_INFO = {
 
 function Dashboards({ themeKey, setThemeKey }) {
   const [active, setActive] = useState("dashboard");
+  const { isStudent } = useAuth();
 
   return (
     <AppLayout themeKey={themeKey} setThemeKey={setThemeKey} active={active} setActive={setActive}>
-      {active==="dashboard" && <Dashboard themeKey={themeKey} />}
+      {active==="dashboard" && (isStudent ? <StudentDashboard themeKey={themeKey} setActive={setActive} /> : <Dashboard themeKey={themeKey} />)}
       {active==="leads" && <Leads themeKey={themeKey} />}
       {active==="clients" && <Clients themeKey={themeKey} />}
       {active==="tasks" && <Tasks themeKey={themeKey} />}
