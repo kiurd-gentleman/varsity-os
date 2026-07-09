@@ -4,7 +4,7 @@
 import { createContext, useContext, useState, useEffect } from "react";
 import { auth } from "../lib/firebase";
 import { signInWithEmailAndPassword, signOut, onAuthStateChanged, GoogleAuthProvider, signInWithPopup } from "firebase/auth";
-import { getAll, loadSettings, getWhere } from "../lib/firestore-helpers";
+import { getAll, loadSettings, getWhere, set } from "../lib/firestore-helpers";
 import { COLLECTIONS, DEFAULT_PERMISSIONS } from "../lib/datamodel";
 
 const AuthContext = createContext(null);
@@ -27,12 +27,18 @@ export function AuthProvider({ children }) {
       if (fbUser) {
         setUser(fbUser);
         const profiles = await getAll(COLLECTIONS.profiles);
-        const p = profiles.find(x => (x.email || "").toLowerCase() === (fbUser.email || "").toLowerCase());
-        if (p) {
-          setProfile(p);
-        } else {
-          setProfile({ name: fbUser.displayName || fbUser.email, email: fbUser.email, phone: fbUser.phoneNumber || "", role: "student", branch: "" });
+        let p = profiles.find(x => (x.email || "").toLowerCase() === (fbUser.email || "").toLowerCase());
+        if (!p) {
+          // নতুন self-service user (Google/email signup) — Firestore এ স্থায়ীভাবে profile তৈরি, real UID দিয়ে
+          const newProfile = {
+            name: fbUser.displayName || fbUser.email, email: fbUser.email,
+            phone: fbUser.phoneNumber || "", role: "student", branch: "",
+            active: true, archived: false,
+          };
+          await set(COLLECTIONS.profiles, fbUser.uid, newProfile);
+          p = { id: fbUser.uid, ...newProfile };
         }
+        setProfile(p);
       } else {
         setUser(null);
         setProfile(null);
