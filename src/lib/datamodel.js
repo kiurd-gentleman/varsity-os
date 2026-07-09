@@ -172,19 +172,29 @@ export const DEFAULT_SETTINGS = {
   companyName: "Student Council",
   permissions: DEFAULT_PERMISSIONS,
   positions: DEFAULT_POSITIONS,
+  departments: ["Marketing","Sales","Counselor","Admission","Visa","Documentation","Accounts","Other"],
+  taskTypes: ["Call","Email","Document Review","Meeting","Follow-up","Internal","Other"],
+  leadSources: ["Facebook","Walk-in","Referral","Website","WhatsApp","Agent","Coaching Partner","Other"],
+  countries: ["UK","USA","Canada","Australia","Germany","Ireland","Korea","Belgium","Japan","Sweden","New Zealand","Other"],
+  dashboardWidgets: {
+    admin:          { futureRevenue:true, branchRevenue:true, attendance:true, aiInsight:true, pipeline:true },
+    branch_manager: { futureRevenue:true, branchRevenue:true, attendance:true, aiInsight:true, pipeline:true },
+    team_member:    { futureRevenue:true, branchRevenue:false, attendance:false, aiInsight:true, pipeline:true },
+    student:        {},
+  },
   commissionRules: DEFAULT_COMMISSION_RULES,
   payrollRules: DEFAULT_PAYROLL_RULES,
   branchRevenueShare: DEFAULT_BRANCH_REVENUE_SHARE,
   expenseCategories: EXPENSE_CATEGORIES,
-  scholarshipScrapeMode: "country",
+  scholarshipScrapeMode: "country", // country | university | course
   chatEnabled: true,
   socialLinks: {
     facebook_group: "", facebook_page: "", whatsapp_group: "",
     youtube: "", instagram: "", linkedin: "", tiktok: "",
   },
-  youtubeVideos: [],
-  sslcommerz: { storeId: "", storebet: "", sandbox: true },
-  zoom: { apiKey: "", apiSecret: "" },
+  youtubeVideos: [],  // website + system এ দেখাবে
+  sslcommerz: { storeId: "", storebet: "", sandbox: true }, // পরে live key
+  zoom: { apiKey: "", apiSecret: "" }, // পরে
   updatedAt: null,
 };
 
