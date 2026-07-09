@@ -42,10 +42,15 @@ export function AuthProvider({ children }) {
 
     return () => { unsub(); if (unsubProfile) unsubProfile(); };
   }, []);
-
   const login = async (email, password) => {
     await signInWithEmailAndPassword(auth, email.trim(), password);
   };
+
+  const loginWithGoogle = async () => {
+    const provider = new GoogleAuthProvider();
+    await signInWithPopup(auth, provider);
+  };
+  
 
   const logout = async () => {
     await signOut(auth);
@@ -62,7 +67,7 @@ export function AuthProvider({ children }) {
 
   const value = {
     user, profile, settings, setSettings, loading,
-    login, logout, perms, can,
+    login, logout, loginWithGoogle, perms, can,
     role: profile?.role || null,
     isAdmin: profile?.role === "admin",
     isBranchManager: profile?.role === "branch_manager",
