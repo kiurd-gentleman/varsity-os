@@ -31,7 +31,7 @@ export function AuthProvider({ children }) {
         if (p) {
           setProfile(p);
         } else {
-          setProfile({ name: fbUser.email, email: fbUser.email, role: "student", branch: "" });
+          setProfile({ name: fbUser.displayName || fbUser.email, email: fbUser.email, phone: fbUser.phoneNumber || "", role: "student", branch: "" });
         }
       } else {
         setUser(null);
