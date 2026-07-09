@@ -48,16 +48,16 @@ export function AuthProvider({ children }) {
 
     return () => { unsub(); if (unsubProfile) unsubProfile(); };
   }, []);
+
   const login = async (email, password) => {
     await signInWithEmailAndPassword(auth, email.trim(), password);
   };
 
   const loginWithGoogle = async () => {
     const provider = new GoogleAuthProvider();
-    await signInWithPopup(auth, provider);
+    await signInWithPopup(provider);
   };
   
-
   const logout = async () => {
     await signOut(auth);
     setProfile(null);
@@ -78,6 +78,9 @@ export function AuthProvider({ children }) {
     isAdmin: profile?.role === "admin",
     isBranchManager: profile?.role === "branch_manager",
     isTeamMember: profile?.role === "team_member",
+    isIntern: profile?.role === "intern",
+    isPartner: profile?.role === "partner",
+    isAggregator: profile?.role === "aggregator",
     isStudent: profile?.role === "student",
   };
 
