@@ -12,6 +12,7 @@ import Team from "./modules/Team";
 import Branches from "./modules/Branches";
 import Scholarships from "./modules/Scholarships";
 import Marketing from "./modules/Marketing";
+import CourseFinder from "./modules/CourseFinder";
 
 function ModulePlaceholder({ name, icon, step, themeKey }) {
   const C = THEMES[themeKey];
@@ -30,7 +31,6 @@ function ModulePlaceholder({ name, icon, step, themeKey }) {
 }
 
 const MODULE_INFO = {
-  coursefinder: { name:"Course Finder", icon:"🔗", step:10 },
   appointments: { name:"Appointment", icon:"📅", step:11 },
   payments:     { name:"Payments", icon:"💳", step:12 },
   accounts:     { name:"Accounts", icon:"💰", step:13 },
@@ -52,6 +52,7 @@ function Dashboards({ themeKey, setThemeKey }) {
       {active==="branches" && <Branches themeKey={themeKey} />}
       {active==="scholarships" && <Scholarships themeKey={themeKey} />}
       {active==="marketing" && <Marketing themeKey={themeKey} />}
+      {active==="coursefinder" && <CourseFinder themeKey={themeKey} />}
       {MODULE_INFO[active] && <ModulePlaceholder {...MODULE_INFO[active]} themeKey={themeKey} />}
     </AppLayout>
   );
