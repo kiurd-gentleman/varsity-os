@@ -6,13 +6,14 @@ import { THEMES, mkInp, mkBtn, mkCard } from "../lib/theme";
 export default function LoginPage({ themeKey, setThemeKey }) {
   const C = THEMES[themeKey];
   const inp = mkInp(C); const btn = mkBtn(C); const card = mkCard(C);
-  const { login } = useAuth();
+  const { login, loginWithGoogle } = useAuth();
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPw, setShowPw] = useState(false);
   const [err, setErr] = useState("");
   const [loading, setLoading] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
 
   const doLogin = async () => {
     if (!email || !password) { setErr("Email ও Password দুটোই দিন"); return; }
@@ -30,6 +31,17 @@ export default function LoginPage({ themeKey, setThemeKey }) {
     setLoading(false);
   };
 
+  const doGoogle = async () => {
+    setGoogleLoading(true); setErr("");
+    try {
+      await loginWithGoogle();
+    } catch (e) {
+      if (e?.code === "auth/popup-closed-by-user") { /* কিছু বলার দরকার নেই */ }
+      else setErr("❌ Google login সমস্যা: " + (e?.message || "আবার চেষ্টা করুন"));
+    }
+    setGoogleLoading(false);
+  };
+
   return (
     <div style={{ background:C.bg, minHeight:"100vh", display:"flex", alignItems:"center", justifyContent:"center", fontFamily:"Inter,sans-serif", color:C.text, padding:20 }}>
       <div style={{ ...card({ padding:34, width:"100%", maxWidth:400, border:`1px solid ${C.accent}44` }) }}>
@@ -37,6 +49,17 @@ export default function LoginPage({ themeKey, setThemeKey }) {
           <div style={{ width:64, height:64, background:`linear-gradient(135deg,${C.accent},${C.accent2})`, borderRadius:18, display:"flex", alignItems:"center", justifyContent:"center", fontSize:32, margin:"0 auto 14px" }}>🎓</div>
           <div style={{ fontWeight:900, fontSize:24 }}>VarsityOS</div>
           <div style={{ fontSize:12, color:C.muted, marginTop:4 }}>Student Council · Study Abroad System</div>
+        </div>
+
+        <button onClick={doGoogle} disabled={googleLoading} style={{ width:"100%", background:"#fff", color:"#3c4043", border:"1px solid #dadce0", borderRadius:8, padding:"11px", fontWeight:600, fontSize:14, cursor:"pointer", display:"flex", alignItems:"center", justifyContent:"center", gap:10, marginBottom:16, opacity:googleLoading?0.6:1 }}>
+          <svg width="18" height="18" viewBox="0 0 18 18"><path fill="#4285F4" d="M17.64 9.2c0-.64-.06-1.25-.16-1.84H9v3.48h4.84a4.14 4.14 0 0 1-1.8 2.72v2.26h2.9c1.7-1.57 2.7-3.88 2.7-6.62z"/><path fill="#34A853" d="M9 18c2.43 0 4.47-.8 5.96-2.18l-2.9-2.26c-.8.54-1.84.86-3.06.86-2.36 0-4.36-1.6-5.07-3.74H.9v2.33A9 9 0 0 0 9 18z"/><path fill="#FBBC05" d="M3.93 10.68A5.4 5.4 0 0 1 3.65 9c0-.58.1-1.15.28-1.68V4.99H.9A9 9 0 0 0 0 9c0 1.45.35 2.83.9 4.01l3.03-2.33z"/><path fill="#EA4335" d="M9 3.58c1.32 0 2.51.46 3.44 1.35l2.58-2.58C13.46.89 11.43 0 9 0A9 9 0 0 0 .9 4.99l3.03 2.33C4.64 5.18 6.64 3.58 9 3.58z"/></svg>
+          {googleLoading?"অপেক্ষা করুন...":"Google দিয়ে প্রবেশ করুন"}
+        </button>
+
+        <div style={{ display:"flex", alignItems:"center", gap:10, marginBottom:16 }}>
+          <div style={{ flex:1, height:1, background:C.border }}/>
+          <span style={{ fontSize:11, color:C.muted }}>অথবা</span>
+          <div style={{ flex:1, height:1, background:C.border }}/>
         </div>
 
         <div style={{ marginBottom:12 }}>
@@ -55,15 +78,8 @@ export default function LoginPage({ themeKey, setThemeKey }) {
               style={inp({ paddingRight:42 })}
               autoComplete="current-password"
             />
-            <button
-              type="button"
-              onClick={()=>setShowPw(p=>!p)}
-              aria-label={showPw ? "Password লুকান" : "Password দেখান"}
-              style={{
-                position:"absolute", right:6, top:"50%", transform:"translateY(-50%)",
-                background:"transparent", border:"none", cursor:"pointer",
-                color:C.muted, fontSize:16, padding:6, lineHeight:1,
-              }}>
+            <button type="button" onClick={()=>setShowPw(p=>!p)} aria-label={showPw ? "Password লুকান" : "Password দেখান"}
+              style={{ position:"absolute", right:6, top:"50%", transform:"translateY(-50%)", background:"transparent", border:"none", cursor:"pointer", color:C.muted, fontSize:16, padding:6, lineHeight:1 }}>
               {showPw ? "🙈" : "👁️"}
             </button>
           </div>
