@@ -41,7 +41,7 @@ export default function Clients({ themeKey }) {
     if (isTeamMember) c = c.filter(x=>x.counselorId===profile?.id);
     else if (isBranchManager) c = c.filter(x=>x.branchId===profile?.branch);
     else if (isStudent) c = c.filter(x=>x.email===profile?.email || x.fromLeadId===profile?.leadId);
-    if (search.trim()) { const s=search.toLowerCase(); c=c.filter(x=>(x.name||"").toLowerCase().includes(s)||(x.phone||"").includes(s)); }
+    if (search.trim()) { const s=search.toLowerCase(); c=c.filter(x=>(x.name||"").toLowerCase().includes(s)||(x.phone||"").includes(s)||(x.email||"").toLowerCase().includes(s)); }
     return c.sort((a,b)=>new Date(b.updatedAt||b.createdAt)-new Date(a.updatedAt||a.createdAt));
   }, [clients, isTeamMember, isBranchManager, isStudent, profile, search]);
 
