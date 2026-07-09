@@ -103,9 +103,11 @@ export const DEFAULT_COMMISSION_RULES = {
   Australia: { type:"fixed", amount:18000, currency:"BDT" },
   Germany:   { type:"fixed", amount:12000, currency:"BDT" },
   Korea:     { type:"fixed", amount:10000, currency:"BDT" },
-  Other:     { type:"percent", amount:10,  currency:"BDT" },
+  Other:     { type:"percent", amount:10,  currency:"BDT" }, // revenue এর 10%
 };
 
+// ── SHARE & EARN REFERRAL RATES (Settings এ dynamic হবে) ──────
+export const DEFAULT_REFERRAL_RATES = { stage1: 1000, stage2: 10000 }; // File Opened / Visa Approved
 export const DEFAULT_PAYROLL_RULES = {
   latePerMinute: 20,
   gracePeriodMinutes: 15,
