@@ -18,6 +18,7 @@ import Appointments from "./modules/Appointments";
 import Payments from "./modules/Payments";
 import Accounts from "./modules/Accounts";
 import Chat from "./modules/Chat";
+import Settings from "./modules/Settings";
 
 function ModulePlaceholder({ name, icon, step, themeKey }) {
   const C = THEMES[themeKey];
@@ -36,8 +37,7 @@ function ModulePlaceholder({ name, icon, step, themeKey }) {
 }
 
 const MODULE_INFO = {
-  blog:         { name:"Blog", icon:"📝", step:19 },
-  settings:     { name:"Settings", icon:"⚙️", step:20 },
+  blog: { name:"Blog", icon:"📝", step:19 },
 };
 
 function Dashboards({ themeKey, setThemeKey }) {
@@ -59,6 +59,7 @@ function Dashboards({ themeKey, setThemeKey }) {
       {active==="payments" && <Payments themeKey={themeKey} />}
       {active==="accounts" && <Accounts themeKey={themeKey} />}
       {active==="chat" && <Chat themeKey={themeKey} />}
+      {active==="settings" && <Settings themeKey={themeKey} />}
       {MODULE_INFO[active] && <ModulePlaceholder {...MODULE_INFO[active]} themeKey={themeKey} />}
     </AppLayout>
   );
