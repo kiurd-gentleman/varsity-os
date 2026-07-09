@@ -157,6 +157,7 @@ export const COLLECTIONS = {
   invoices:      "invoices",
   salaries:      "salaries",
   commissions:   "commissions",
+  referrals:     "referrals",
   expenses:      "expenses",
   agreements:    "agreements",
   attendance:    "attendance",
