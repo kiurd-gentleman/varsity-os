@@ -8,9 +8,13 @@ export const ROLES = {
   admin:          { label: "Admin",          color: "#9C5CFF", rank: 100 },
   branch_manager: { label: "Branch Manager", color: "#FFC107", rank: 80 },
   team_member:    { label: "Team Member",    color: "#0080FF", rank: 50 },
+  intern:         { label: "Intern",         color: "#22C0E8", rank: 30 },
+  partner:        { label: "Partner",        color: "#FF6B9D", rank: 20 },
+  aggregator:     { label: "Aggregator",     color: "#8B5CF6", rank: 15 },
   student:        { label: "Student",        color: "#00C896", rank: 10 },
 };
 
+// ── DEFAULT PERMISSIONS (Settings থেকে বদলানো যাবে) ────────────
 export const DEFAULT_PERMISSIONS = {
   admin: {
     dashboard:true, leads:true, clients:true, tasks:true, team:true, branches:true,
@@ -32,6 +36,27 @@ export const DEFAULT_PERMISSIONS = {
     payments:false, accounts:true, chat:true, blog:false, settings:false,
     seeAllBranches:false, manageSalary:false, manageCommission:false,
     approveDocuments:true, manageRoles:false, viewAgreements:true,
+  },
+  intern: {
+    dashboard:true, leads:true, clients:true, tasks:true, team:false, branches:false,
+    scholarships:true, marketing:false, coursefinder:true, appointments:true,
+    payments:false, accounts:false, chat:true, blog:false, settings:false,
+    seeAllBranches:false, manageSalary:false, manageCommission:false,
+    approveDocuments:false, manageRoles:false, viewAgreements:false,
+  },
+  partner: {
+    dashboard:true, leads:true, clients:false, tasks:false, team:false, branches:false,
+    scholarships:true, marketing:false, coursefinder:true, appointments:false,
+    payments:false, accounts:false, chat:true, blog:false, settings:false,
+    seeAllBranches:false, manageSalary:false, manageCommission:false,
+    approveDocuments:false, manageRoles:false, viewAgreements:false,
+  },
+  aggregator: {
+    dashboard:true, leads:false, clients:true, tasks:false, team:false, branches:false,
+    scholarships:false, marketing:false, coursefinder:false, appointments:false,
+    payments:false, accounts:false, chat:false, blog:false, settings:false,
+    seeAllBranches:false, manageSalary:false, manageCommission:false,
+    approveDocuments:false, manageRoles:false, viewAgreements:false,
   },
   student: {
     dashboard:true, leads:false, clients:true, tasks:false, team:false, branches:false,
@@ -108,6 +133,20 @@ export const DEFAULT_COMMISSION_RULES = {
 
 // ── SHARE & EARN REFERRAL RATES (Settings এ dynamic হবে) ──────
 export const DEFAULT_REFERRAL_RATES = { stage1: 1000, stage2: 10000 }; // File Opened / Visa Approved
+
+// ── SMART PARTNER — country ভিত্তিক visa-commission পাওয়ার বিলম্ব (মাস) ──
+// যেমন: UK তে visa approved হওয়ার ৪ মাস পর কমিশন পাওয়ার যোগ্য হবে
+export const DEFAULT_VISA_PAYOUT_DELAY_MONTHS = {
+  UK: 4, USA: 3, Canada: 3, Australia: 3, Germany: 2, Korea: 2, Other: 3,
+};
+
+// ── SMART PARTNER — প্রতি student এর জন্য default commission slab ──
+// Admin প্রতিটা student এর জন্য আলাদাভাবে override করতে পারবে
+export const DEFAULT_PARTNER_COMMISSION = {
+  fileOpenAmount: 2000,   // File Open এ সাথে সাথে
+  visaAmount: 8000,       // Visa Approved এর পর (দেশ-ভিত্তিক delay পরে পাবে)
+};
+
 export const DEFAULT_PAYROLL_RULES = {
   latePerMinute: 20,
   gracePeriodMinutes: 15,
@@ -176,25 +215,29 @@ export const DEFAULT_SETTINGS = {
   taskTypes: ["Call","Email","Document Review","Meeting","Follow-up","Internal","Other"],
   leadSources: ["Facebook","Walk-in","Referral","Website","WhatsApp","Agent","Coaching Partner","Other"],
   countries: ["UK","USA","Canada","Australia","Germany","Ireland","Korea","Belgium","Japan","Sweden","New Zealand","Other"],
+  partnerTypes: ["Smart Partner","Sub-Agent","Aggregator - ApplyBoard","Aggregator - Edvoy","Aggregator - KC","Other"],
   dashboardWidgets: {
     admin:          { futureRevenue:true, branchRevenue:true, attendance:true, aiInsight:true, pipeline:true },
     branch_manager: { futureRevenue:true, branchRevenue:true, attendance:true, aiInsight:true, pipeline:true },
     team_member:    { futureRevenue:true, branchRevenue:false, attendance:false, aiInsight:true, pipeline:true },
+    intern:         { futureRevenue:false, branchRevenue:false, attendance:false, aiInsight:false, pipeline:true },
+    partner:        { futureRevenue:false, branchRevenue:false, attendance:false, aiInsight:false, pipeline:false },
+    aggregator:     { futureRevenue:false, branchRevenue:false, attendance:false, aiInsight:false, pipeline:false },
     student:        {},
   },
   commissionRules: DEFAULT_COMMISSION_RULES,
   payrollRules: DEFAULT_PAYROLL_RULES,
   branchRevenueShare: DEFAULT_BRANCH_REVENUE_SHARE,
   expenseCategories: EXPENSE_CATEGORIES,
-  scholarshipScrapeMode: "country", // country | university | course
+  scholarshipScrapeMode: "country",
   chatEnabled: true,
   socialLinks: {
     facebook_group: "", facebook_page: "", whatsapp_group: "",
     youtube: "", instagram: "", linkedin: "", tiktok: "",
   },
-  youtubeVideos: [],  // website + system এ দেখাবে
-  sslcommerz: { storeId: "", storebet: "", sandbox: true }, // পরে live key
-  zoom: { apiKey: "", apiSecret: "" }, // পরে
+  youtubeVideos: [],
+  sslcommerz: { storeId: "", storebet: "", sandbox: true },
+  zoom: { apiKey: "", apiSecret: "" },
   updatedAt: null,
 };
 
