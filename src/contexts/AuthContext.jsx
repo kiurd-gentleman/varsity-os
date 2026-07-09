@@ -3,7 +3,7 @@
 // ═══════════════════════════════════════════════════════════════
 import { createContext, useContext, useState, useEffect } from "react";
 import { auth } from "../lib/firebase";
-import { signInWithEmailAndPassword, signOut, onAuthStateChanged } from "firebase/auth";
+import { signInWithEmailAndPassword, signOut, onAuthStateChanged, GoogleAuthProvider, signInWithPopup } from "firebase/auth";
 import { getAll, loadSettings, getWhere } from "../lib/firestore-helpers";
 import { COLLECTIONS, DEFAULT_PERMISSIONS } from "../lib/datamodel";
 
