@@ -34,7 +34,7 @@ export const DEFAULT_PERMISSIONS = {
     approveDocuments:true, manageRoles:false, viewAgreements:true,
   },
   student: {
-    dashboard:true, leads:false, clients:false, tasks:false, team:false, branches:false,
+    dashboard:true, leads:false, clients:true, tasks:false, team:false, branches:false,
     scholarships:true, marketing:false, coursefinder:true, appointments:true,
     payments:true, accounts:false, chat:true, blog:false, settings:false,
     seeAllBranches:false, manageSalary:false, manageCommission:false,
