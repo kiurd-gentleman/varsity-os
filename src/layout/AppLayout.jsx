@@ -4,6 +4,7 @@ import { useAuth } from "../contexts/AuthContext";
 import { THEMES, mkBtn } from "../lib/theme";
 import { getAll, update } from "../lib/firestore-helpers";
 import { COLLECTIONS } from "../lib/datamodel";
+
 const MENU = [
   { key:"dashboard",    label:"Dashboard",     icon:"📊", perm:"dashboard" },
   { key:"leads",        label:"Leads",         icon:"🧲", perm:"leads" },
@@ -44,10 +45,14 @@ export default function AppLayout({ themeKey, setThemeKey, active, setActive, ch
     const iv = setInterval(beat, 40000);
     return () => clearInterval(iv);
   }, [profile?.id]);
+
   const roleInfo = {
     admin:          { label:"Admin",          color:C.purple, icon:"👑" },
     branch_manager: { label:"Branch Manager", color:C.yellow, icon:"🏢" },
     team_member:    { label:"Team Member",    color:C.accent2, icon:"👤" },
+    intern:         { label:"Intern",         color:"#22C0E8", icon:"🎒" },
+    partner:        { label:"Partner",        color:"#FF6B9D", icon:"🤝" },
+    aggregator:     { label:"Aggregator",     color:"#8B5CF6", icon:"🏛️" },
     student:        { label:"Student",        color:C.accent,  icon:"🎓" },
   }[profile?.role] || { label:profile?.role, color:C.muted, icon:"•" };
 
