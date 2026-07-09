@@ -310,8 +310,7 @@ export default function CourseFinder({ themeKey }) {
   return (
     <div>
       {toast && <div style={{ position:"fixed", top:70, right:16, zIndex:9999, background:toast.type==="err"?C.red:C.accent, color:"#fff", borderRadius:10, padding:"11px 18px", fontWeight:700, fontSize:13, maxWidth:300 }}>{toast.msg}</div>}
-      {applyFor && <ApplyNowModal C={C} inp={inp} btn={btn} card={card} course={applyFor} team={team} branches={branches} profile={profile} onClose={()=>setApplyFor(null)} showToast={showToast}/>}
-
+      {applyFor && <ApplyNowModal C={C} inp={inp} btn={btn} card={card} course={applyFor} team={team} branches={branches} profile={profile} isStudent={isStudent} onClose={()=>setApplyFor(null)} showToast={showToast}/>}
       <div style={{ borderBottom:`1px solid ${C.border}`, display:"flex", gap:2, marginBottom:16, overflowX:"auto" }}>
         <button style={TB(tab==="browse")} onClick={()=>setTab("browse")}>🎓 Browse ({filtered.length})</button>
         <button style={TB(tab==="ai",C.purple)} onClick={()=>setTab("ai")}>🤖 AI Search</button>
@@ -527,24 +526,38 @@ function CourseForm({ C, inp, btn, initial, onSave, onCancel }) {
   );
 }
 
-function ApplyNowModal({ C, inp, btn, card, course, team, branches, profile, onClose, showToast }) {
-  const [name, setName] = useState(""); const [phone, setPhone] = useState(""); const [email, setEmail] = useState("");
+function ApplyNowModal({ C, inp, btn, card, course, team, branches, profile, isStudent, onClose, showToast }) {
+  const [name, setName] = useState(isStudent ? (profile?.name||"") : ""); const [phone, setPhone] = useState(profile?.phone||""); const [email, setEmail] = useState(isStudent ? (profile?.email||"") : "");
   const [counselorId, setCounselorId] = useState(""); const [saving, setSaving] = useState(false);
 
   const submit = async () => {
     if (!name.trim() || !phone.trim()) { showToast("নাম ও ফোন দিন","err"); return; }
     setSaving(true);
     try {
-      await add(COLLECTIONS.leads, {
-        name: name.trim(), phone: phone.trim(), email: email.trim(),
-        country: course.country, course: course.course,
-        source:"Course Finder", priority:"High", status:"New",
-        counselorId: counselorId || null, branchId: branches[0]?.id || "",
-        notes:[{ text:`Applied for ${course.course} at ${course.university}. Tuition: ${course.tuitionFee||"—"}, Scholarship: ${course.scholarshipAmount||"—"}, Commission: ${course.commission||"—"}`, by:"System", at:nowISO() }],
-        chat:[], tasks:[], createdBy: profile?.name || "Course Finder",
-      });
+      if (isStudent) {
+        // Student নিজে apply করলে — সরাসরি Client তৈরি হবে, সাথে সাথে Dashboard এ দেখা যাবে
+        await add(COLLECTIONS.clients, {
+          name: name.trim(), phone: phone.trim(), email: email.trim() || profile?.email,
+          country: course.country, course: course.course, university: course.university,
+          counselorId: counselorId || null, branchId: branches[0]?.id || "",
+          appDocs: DEFAULT_APP_DOCS.map(d=>({ ...d, status:"pending" })),
+          visaDocs: DEFAULT_VISA_DOCS.map(d=>({ ...d, status:"pending" })),
+          applicationStage:0, visaStage:0, chat:[], notes:[], tasks:[],
+          fromCourseFinder:true, createdBy: profile?.name || "Course Finder",
+        });
+        showToast("🎉 Application শুরু হয়েছে — আপনার Dashboard এ দেখুন!");
+      } else {
+        await add(COLLECTIONS.leads, {
+          name: name.trim(), phone: phone.trim(), email: email.trim(),
+          country: course.country, course: course.course,
+          source:"Course Finder", priority:"High", status:"New",
+          counselorId: counselorId || null, branchId: branches[0]?.id || "",
+          notes:[{ text:`Applied for ${course.course} at ${course.university}. Tuition: ${course.tuitionFee||"—"}, Scholarship: ${course.scholarshipAmount||"—"}, Commission: ${course.commission||"—"}`, by:"System", at:nowISO() }],
+          chat:[], tasks:[], createdBy: profile?.name || "Course Finder",
+        });
+        showToast("🎉 Application তৈরি হয়েছে — Counselor Dashboard এ দেখা যাবে!");
+      }
       await logActivity(profile?.id, profile?.name, "Course Finder Apply Now", `${name} → ${course.course}`);
-      showToast("🎉 Application তৈরি হয়েছে — Counselor Dashboard এ দেখা যাবে!");
       onClose();
     } catch(e) { showToast("❌ সমস্যা হয়েছে","err"); }
     setSaving(false);
