@@ -1,21 +1,9 @@
-// VarsityOS · Accounts (Wrapper)
+// VarsityOS · Accounts (Wrapper) — সম্পূর্ণ
 import { useState } from "react";
-import { THEMES, mkBtn } from "../lib/theme";
+import { THEMES } from "../lib/theme";
 import Payroll from "./Payroll";
 import Commission from "./Commission";
-
-function ComingSoon({ name, step, themeKey }) {
-  const C = THEMES[themeKey];
-  return (
-    <div style={{ textAlign:"center", padding:"40px 20px", color:C.text }}>
-      <div style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:12, padding:20, maxWidth:400, margin:"0 auto" }}>
-        <div style={{ fontSize:13, color:C.muted, lineHeight:1.7 }}>
-          <b style={{ color:C.accent }}>{name}</b> ধাপ <b style={{ color:C.accent }}>{step}</b> এ তৈরি হবে।
-        </div>
-      </div>
-    </div>
-  );
-}
+import BranchFinance from "./BranchFinance";
 
 export default function Accounts({ themeKey }) {
   const C = THEMES[themeKey];
@@ -30,7 +18,7 @@ export default function Accounts({ themeKey }) {
       </div>
       {tab==="payroll" && <Payroll themeKey={themeKey} />}
       {tab==="commission" && <Commission themeKey={themeKey} />}
-      {tab==="branch" && <ComingSoon name="Branch Finance" step={15} themeKey={themeKey}/>}
+      {tab==="branch" && <BranchFinance themeKey={themeKey} />}
     </div>
   );
 }
