@@ -6,7 +6,7 @@ import { THEMES, mkBtn } from "../lib/theme";
 const MENU = [
   { key:"dashboard",    label:"Dashboard",     icon:"📊", perm:"dashboard" },
   { key:"leads",        label:"Leads",         icon:"🧲", perm:"leads" },
-  { key:"clients",      label:"Client",        icon:"🎓", perm:"clients" },
+  { key:"clients",      label:"Client",        icon:"🎓", perm:"clients", studentLabel:"আমার Application", studentIcon:"📄" },
   { key:"tasks",        label:"Task",          icon:"🗂️", perm:"tasks" },
   { key:"team",         label:"Team",          icon:"👥", perm:"team" },
   { key:"branches",     label:"Branches",      icon:"🏢", perm:"branches" },
@@ -24,7 +24,7 @@ const MENU = [
 export default function AppLayout({ themeKey, setThemeKey, active, setActive, children }) {
   const C = THEMES[themeKey];
   const btn = mkBtn(C);
-  const { profile, logout, can } = useAuth();
+  const { profile, logout, can, isStudent } = useAuth();
   const [menuOpen, setMenuOpen] = useState(false);
 
   const roleInfo = {
@@ -34,7 +34,7 @@ export default function AppLayout({ themeKey, setThemeKey, active, setActive, ch
     student:        { label:"Student",        color:C.accent,  icon:"🎓" },
   }[profile?.role] || { label:profile?.role, color:C.muted, icon:"•" };
 
-  const visibleMenu = MENU.filter(m => can(m.perm));
+  const visibleMenu = MENU.filter(m => can(m.perm)).map(m => isStudent && m.studentLabel ? { ...m, label:m.studentLabel, icon:m.studentIcon||m.icon } : m);
 
   return (
     <div style={{ background:C.bg, minHeight:"100vh", fontFamily:"'Inter',sans-serif", color:C.text, display:"flex", flexDirection:"column" }}>
