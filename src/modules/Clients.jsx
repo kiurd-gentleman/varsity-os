@@ -38,7 +38,7 @@ export default function Clients({ themeKey }) {
 
   const visible = useMemo(()=>{
     let c = clients;
-    if (isTeamMember) c = c.filter(x=>x.counselorId===profile?.id);
+    if (isTeamMember) c = c.filter(x=>x.counselorId===profile?.id || (x.assignedTeam||[]).some(t=>t.id===profile?.id));
     else if (isBranchManager) c = c.filter(x=>x.branchId===profile?.branch);
     else if (isStudent) c = c.filter(x=>x.email===profile?.email || x.fromLeadId===profile?.leadId);
     if (search.trim()) { const s=search.toLowerCase(); c=c.filter(x=>(x.name||"").toLowerCase().includes(s)||(x.phone||"").includes(s)||(x.email||"").toLowerCase().includes(s)); }
@@ -111,10 +111,35 @@ function ClientDetail({ themeKey, client, setOpen, team, branches, profile, canA
     visaStage: client.visaStage ?? 0,
     university: client.university || "",
     chat: client.chat || [], notes: client.notes || [], tasks: client.tasks || [],
+    assignedTeam: client.assignedTeam || [],
   }));
   const [tab, setTab] = useState("application");
   const [chatText, setChatText] = useState("");
   const [noteText, setNoteText] = useState("");
+  const [addMemberId, setAddMemberId] = useState("");
+  const [addDept, setAddDept] = useState("Marketing");
+  const DEPARTMENTS = ["Marketing","Sales","Counselor","Admission","Visa","Documentation","Other"];
+
+  const addTeamMember = async () => {
+    if (!addMemberId) return;
+    const m = team.find(t=>t.id===addMemberId);
+    if (!m) return;
+    const next = [...(local.assignedTeam||[]), { id:m.id, name:m.name, department:addDept, addedBy:profile?.name, addedAt:nowISO() }];
+    setLocal(p=>({...p, assignedTeam:next}));
+    await update(COLLECTIONS.clients, client.id, { assignedTeam: next });
+    setAddMemberId("");
+    showToast("✅ Team member যোগ হয়েছে");
+  };
+  const removeTeamMember = async (id) => {
+    const next = (local.assignedTeam||[]).filter(t=>t.id!==id);
+    setLocal(p=>({...p, assignedTeam:next}));
+    await update(COLLECTIONS.clients, client.id, { assignedTeam: next });
+  };
+  const changeCounselor = async (val) => {
+    setLocal(p=>({...p, counselorId: val||null }));
+    await update(COLLECTIONS.clients, client.id, { counselorId: val||null });
+    showToast("✅ Primary Counselor আপডেট হয়েছে");
+  };
 
   const save = async (patch) => {
     const next = { ...local, ...patch };
@@ -150,7 +175,7 @@ function ClientDetail({ themeKey, client, setOpen, team, branches, profile, canA
 
   const timeline = [
     ...(local.chat||[]).map(m=>({...m, kind:"chat"})),
-    ...(local.notes||[]).map(m=>({...m, kind:"note"})),
+    ...(!isStudent ? (local.notes||[]).map(m=>({...m, kind:"note"})) : []),
   ].sort((a,b)=>new Date(a.at)-new Date(b.at));
 
   return (
@@ -168,9 +193,19 @@ function ClientDetail({ themeKey, client, setOpen, team, branches, profile, canA
         <input value={local.university} onChange={e=>setLocal(p=>({...p,university:e.target.value}))} onBlur={e=>save({university:e.target.value})} placeholder="University নাম..." style={inp()} disabled={isStudent}/>
       </div>
 
+      {isAdmin && (
+        <div style={{ ...card({ padding:12, marginBottom:12 }) }}>
+          <div style={{ fontSize:11, color:C.muted, marginBottom:3 }}>👤 প্রাথমিক Counselor (Student এর কাছে দেখাবে)</div>
+          <select value={local.counselorId||""} onChange={e=>changeCounselor(e.target.value)} style={inp()}>
+            <option value="">— Unassigned —</option>
+            {team.map(t=><option key={t.id} value={t.id}>{t.name}</option>)}
+          </select>
+        </div>
+      )}
+
       <div style={{ display:"flex", gap:4, marginBottom:12, flexWrap:"wrap" }}>
-        {[["application",`📄 Application ${appPct}%`],["visa",`🛂 Visa ${visaPct}%`],["chat","💬 Chat/Notes"],["task","🗂️ Tasks"]].map(([k,l])=>(
-          <button key={k} onClick={()=>setTab(k)} style={btn(k==="visa"?C.green:k==="chat"?C.yellow:k==="task"?C.purple:C.accent2, tab===k, true)}>{l}</button>
+        {[["application",`📄 Application ${appPct}%`],["visa",`🛂 Visa ${visaPct}%`],["chat","💬 Chat/Notes"],["task","🗂️ Tasks"],["team","👥 Team"]].map(([k,l])=>(
+          !(k==="team" && isStudent) && <button key={k} onClick={()=>setTab(k)} style={btn(k==="visa"?C.green:k==="chat"?C.yellow:k==="task"?C.purple:k==="team"?C.orange:C.accent2, tab===k, true)}>{l}</button>
         ))}
       </div>
 
@@ -233,6 +268,35 @@ function ClientDetail({ themeKey, client, setOpen, team, branches, profile, canA
               </div>
             ))
           )}
+        </div>
+      )}
+
+      {tab==="team" && !isStudent && (
+        <div style={{ ...card({ padding:14 }) }}>
+          <div style={{ fontWeight:700, fontSize:13, marginBottom:10 }}>👥 এই Client এ কাজ করছেন যারা</div>
+          <div style={{ fontSize:11, color:C.muted, marginBottom:12 }}>এখানে যাদের যোগ করবেন তারাই শুধু Chat/Notes এর internal আলাপ দেখবেন ও এই client access করতে পারবেন — Student কখনো দেখবে না।</div>
+          <div style={{ display:"flex", flexDirection:"column", gap:8, marginBottom:14 }}>
+            {(local.assignedTeam||[]).length===0 && <div style={{ color:C.muted, fontSize:12 }}>এখনো কেউ যোগ হয়নি। শুধু Primary Counselor এই client দেখছেন।</div>}
+            {(local.assignedTeam||[]).map((t)=>(
+              <div key={t.id} style={{ display:"flex", justifyContent:"space-between", alignItems:"center", background:C.card2, borderRadius:8, padding:"9px 12px" }}>
+                <div>
+                  <span style={{ fontWeight:700, fontSize:13 }}>{t.name}</span>
+                  <span style={{ fontSize:11, color:C.orange, marginLeft:6, background:`${C.orange}18`, padding:"1px 8px", borderRadius:10 }}>{t.department}</span>
+                </div>
+                <button onClick={()=>removeTeamMember(t.id)} style={btn(C.red,false,true)}>✕ সরান</button>
+              </div>
+            ))}
+          </div>
+          <div style={{ display:"flex", gap:8, flexWrap:"wrap" }}>
+            <select value={addMemberId} onChange={e=>setAddMemberId(e.target.value)} style={inp({ flex:1, minWidth:130 })}>
+              <option value="">— সদস্য নির্বাচন —</option>
+              {team.filter(t=>!(local.assignedTeam||[]).some(x=>x.id===t.id) && t.id!==local.counselorId).map(t=><option key={t.id} value={t.id}>{t.name}</option>)}
+            </select>
+            <select value={addDept} onChange={e=>setAddDept(e.target.value)} style={inp({ width:140 })}>
+              {DEPARTMENTS.map(d=><option key={d}>{d}</option>)}
+            </select>
+            <button onClick={addTeamMember} style={btn(C.orange,true)}>+ যোগ করুন</button>
+          </div>
         </div>
       )}
     </div>
