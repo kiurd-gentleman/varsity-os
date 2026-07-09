@@ -1,8 +1,9 @@
 // VarsityOS · App Layout (Menu + Header)
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useAuth } from "../contexts/AuthContext";
 import { THEMES, mkBtn } from "../lib/theme";
-
+import { getAll, update } from "../lib/firestore-helpers";
+import { COLLECTIONS } from "../lib/datamodel";
 const MENU = [
   { key:"dashboard",    label:"Dashboard",     icon:"📊", perm:"dashboard" },
   { key:"leads",        label:"Leads",         icon:"🧲", perm:"leads" },
@@ -26,7 +27,23 @@ export default function AppLayout({ themeKey, setThemeKey, active, setActive, ch
   const btn = mkBtn(C);
   const { profile, logout, can, isStudent } = useAuth();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [onlineCount, setOnlineCount] = useState(0);
 
+  // ── Presence heartbeat: প্রতি ৪০ সেকেন্ডে নিজের lastSeen আপডেট + কতজন online গণনা ──
+  useEffect(() => {
+    if (!profile?.id) return;
+    const beat = async () => {
+      try { await update(COLLECTIONS.profiles, profile.id, { lastSeen: new Date().toISOString() }); } catch {}
+      try {
+        const all = await getAll(COLLECTIONS.profiles);
+        const cutoff = Date.now() - 2*60*1000;
+        setOnlineCount(all.filter(p=>p.lastSeen && new Date(p.lastSeen).getTime()>cutoff).length);
+      } catch {}
+    };
+    beat();
+    const iv = setInterval(beat, 40000);
+    return () => clearInterval(iv);
+  }, [profile?.id]);
   const roleInfo = {
     admin:          { label:"Admin",          color:C.purple, icon:"👑" },
     branch_manager: { label:"Branch Manager", color:C.yellow, icon:"🏢" },
@@ -51,6 +68,7 @@ export default function AppLayout({ themeKey, setThemeKey, active, setActive, ch
           {Object.entries(THEMES).map(([k,t])=>(
             <button key={k} onClick={()=>setThemeKey(k)} title={t.name} style={{ width:18, height:18, borderRadius:"50%", border:themeKey===k?`2px solid ${C.text}`:"2px solid transparent", background:`linear-gradient(135deg,${t.accent},${t.accent2})`, cursor:"pointer" }}/>
           ))}
+          {onlineCount>0 && <span style={{ fontSize:10, color:C.green, background:`${C.green}18`, borderRadius:20, padding:"3px 8px", fontWeight:700, display:"flex", alignItems:"center", gap:4 }}>🟢 {onlineCount} online</span>}
           <button onClick={logout} style={btn(C.red,false,true)}>🚪</button>
         </div>
       </div>
