@@ -51,7 +51,7 @@ export default function Leads({ themeKey }) {
     if (statusF !== "সব") l = l.filter(x => x.status === statusF);
     if (search.trim()) {
       const s = search.toLowerCase();
-      l = l.filter(x => (x.name||"").toLowerCase().includes(s) || (x.phone||"").includes(s));
+      l = l.filter(x => (x.name||"").toLowerCase().includes(s) || (x.phone||"").includes(s) || (x.email||"").toLowerCase().includes(s));
     }
     return l.sort((a,b)=> new Date(b.updatedAt||b.createdAt) - new Date(a.updatedAt||a.createdAt));
   }, [leads, isTeamMember, isBranchManager, profile, statusF, search]);
