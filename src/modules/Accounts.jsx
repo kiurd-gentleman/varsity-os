@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { THEMES, mkBtn } from "../lib/theme";
 import Payroll from "./Payroll";
+import Commission from "./Commission";
 
 function ComingSoon({ name, step, themeKey }) {
   const C = THEMES[themeKey];
@@ -18,7 +19,6 @@ function ComingSoon({ name, step, themeKey }) {
 
 export default function Accounts({ themeKey }) {
   const C = THEMES[themeKey];
-  const btn = mkBtn(C);
   const [tab, setTab] = useState("payroll");
 
   return (
@@ -29,7 +29,7 @@ export default function Accounts({ themeKey }) {
         ))}
       </div>
       {tab==="payroll" && <Payroll themeKey={themeKey} />}
-      {tab==="commission" && <ComingSoon name="Commission" step={14} themeKey={themeKey}/>}
+      {tab==="commission" && <Commission themeKey={themeKey} />}
       {tab==="branch" && <ComingSoon name="Branch Finance" step={15} themeKey={themeKey}/>}
     </div>
   );
