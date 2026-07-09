@@ -7,8 +7,7 @@ import * as XLSX from "xlsx";
 import { useAuth } from "../contexts/AuthContext";
 import { THEMES, mkInp, mkBtn, mkCard } from "../lib/theme";
 import { getAll, add, update, archive, logActivity } from "../lib/firestore-helpers";
-import { COLLECTIONS, COUNTRIES, uid, nowISO, fmtDate } from "../lib/datamodel";
-
+import { COLLECTIONS, COUNTRIES, DEFAULT_APP_DOCS, DEFAULT_VISA_DOCS, uid, nowISO, fmtDate } from "../lib/datamodel";
 const QUICK_FILTERS = ["Scholarship Available","Russell Group (UK)","Co-op & Internships","High Job Demand","Low Tuition Deposit","No Interview Required","STEM Programs","Affordable"];
 const LEVELS = ["UG","PG","PhD","Diploma","Certificate"];
 
