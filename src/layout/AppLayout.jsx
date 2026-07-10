@@ -27,9 +27,12 @@ const MENU = [
 export default function AppLayout({ themeKey, setThemeKey, active, setActive, children }) {
   const C = THEMES[themeKey];
   const btn = mkBtn(C);
-  const { profile, logout, can, isStudent } = useAuth();
+  const { profile, logout, can, isStudent, settings } = useAuth();
   const [menuOpen, setMenuOpen] = useState(false);
   const [onlineCount, setOnlineCount] = useState(0);
+
+  // 🔴 TEMPORARY DEBUG — সমস্যা ধরার পর এই লাইন মুছে ফেলব
+  const debugInfo = `can=${String(can("manageAggregators"))} | storedPermHasKey=${settings?.permissions?.admin ? String(Object.prototype.hasOwnProperty.call(settings.permissions.admin,"manageAggregators")) : "NO-SETTINGS-PERM-admin"} | role=${profile?.role}`;
 
   useEffect(() => {
     if (!profile?.id) return;
@@ -60,6 +63,8 @@ export default function AppLayout({ themeKey, setThemeKey, active, setActive, ch
 
   return (
     <div style={{ background:C.bg, minHeight:"100vh", fontFamily:"'Inter',sans-serif", color:C.text, display:"flex", flexDirection:"column" }}>
+      <div style={{ background:"#F44336", color:"#fff", fontSize:10, padding:"4px 8px", textAlign:"center", wordBreak:"break-all" }}>{debugInfo}</div>
+
       <div style={{ background:`linear-gradient(135deg,${C.bg},${C.card})`, borderBottom:`1px solid ${C.border}`, padding:"11px 16px", display:"flex", alignItems:"center", justifyContent:"space-between", gap:8, position:"sticky", top:0, zIndex:200 }}>
         <div style={{ display:"flex", alignItems:"center", gap:10 }}>
           <button onClick={()=>setMenuOpen(!menuOpen)} style={{ background:C.card2, border:`1px solid ${C.border}`, color:C.text, borderRadius:8, width:38, height:38, cursor:"pointer", fontSize:18 }}>☰</button>
