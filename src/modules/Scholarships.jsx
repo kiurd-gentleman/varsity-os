@@ -71,7 +71,7 @@ const normalizeScholarship = (s) => ({
 export default function Scholarships({ themeKey }) {
   const C = THEMES[themeKey];
   const inp = mkInp(C); const btn = mkBtn(C); const card = mkCard(C);
-  const { profile, isAdmin, isBranchManager, isTeamMember } = useAuth();
+  const { profile, isAdmin, isBranchManager, isTeamMember, settings } = useAuth();
   const canManage = isAdmin || isBranchManager;
   const showMeta = isAdmin || isBranchManager || isTeamMember;
 
@@ -318,7 +318,7 @@ export default function Scholarships({ themeKey }) {
 
           <div style={{ display:"flex", gap:8, marginTop:10 }}>
             <button onClick={parseJson} style={btn(C.orange,true)}>🔍 Parse করে দেখুন</button>
-            <button onClick={()=>{ setJsonText(jsonMode==="bulk"?SAMPLE_BULK:SAMPLE_SINGLE); setJsonPreview([]); setJsonErr(""); }} style={btn(C.muted)}>নমুনা বসান</button>
+            <button onClick={()=>{ setJsonText(jsonMode==="bulk"?SAMPLE_BULK:SAMPLE_SINGLE); setJsonPreview([]); setJsonErr(""); }} style={btn(C.muted)}>নمرة বসান</button>
           </div>
 
           {jsonPreview.length>0 && (
@@ -374,7 +374,7 @@ export default function Scholarships({ themeKey }) {
               <input value={form.slug||""} onChange={e=>setF("slug",e.target.value)} placeholder="chevening-scholarship-uk" style={inp()}/>
             </div>
             <div><div style={{ fontSize:11, color:C.muted, marginBottom:3 }}>University *</div><input value={form.university} onChange={e=>setF("university",e.target.value)} style={inp()}/></div>
-            <div><div style={{ fontSize:11, color:C.muted, marginBottom:3 }}>Country</div><select value={form.country} onChange={e=>setF("country",e.target.value)} style={inp()}>{COUNTRIES.map(c=><option key={c}>{c}</option>)}</select></div>
+            <div><div style={{ fontSize:11, color:C.muted, marginBottom:3 }}>Country</div><select value={form.country} onChange={e=>setF("country",e.target.value)} style={inp()}>{(settings?.countries||COUNTRIES).map(c=><option key={c}>{c}</option>)}</select></div>
             <div><div style={{ fontSize:11, color:C.muted, marginBottom:3 }}>Amount</div><input value={form.amount} onChange={e=>setF("amount",e.target.value)} style={inp()}/></div>
             <div>
               <div style={{ fontSize:11, color:C.muted, marginBottom:3 }}>Deadline (তারিখ অথবা লিখুন)</div>
@@ -397,7 +397,7 @@ export default function Scholarships({ themeKey }) {
               {TAGS.map(t=><button key={t} onClick={()=>toggleTag(t)} style={{ padding:"3px 10px", borderRadius:6, border:"none", cursor:"pointer", fontFamily:"inherit", fontSize:11, fontWeight:600, background:form.tags.includes(t)?C.accent2:`${C.accent2}18`, color:form.tags.includes(t)?"#fff":C.accent2 }}>{t}</button>)}
             </div>
           </div>
-          <label style={{ display:"flex", gap:6, alignItems:"center", cursor:"pointer", fontSize:13, marginBottom:12 }}><input type="checkbox" checked={form.featured} onChange={e=>setF("featured",e.target.checked)}/> ⭐ Featured</label>
+          <label style={{ display:"flex", gap:6, alignItems:"center", cursor:"pointer", fontSize:13, marginBottom:12 }}><input type="checkbox" checked={form.featured} onChange={e=>setF("featured",e.checked)}/> ⭐ Featured</label>
           <div style={{ display:"flex", gap:8 }}><button onClick={save} style={btn(C.accent,true)}>✅ Save</button><button onClick={()=>{ setShowForm(false); setEditId(null); }} style={btn(C.muted)}>বাতিল</button></div>
         </div>
       )}
@@ -405,7 +405,7 @@ export default function Scholarships({ themeKey }) {
       {(tab!=="ai"&&tab!=="json") && (
         <div style={{ display:"flex", gap:8, flexWrap:"wrap", marginBottom:12, alignItems:"center" }}>
           <input value={search} onChange={e=>setSearch(e.target.value)} placeholder="🔍 Search..." style={inp({ width:150 })}/>
-          <select value={fCountry} onChange={e=>setFCountry(e.target.value)} style={inp({ width:130 })}><option>সব</option>{COUNTRIES.map(c=><option key={c}>{c}</option>)}</select>
+          <select value={fCountry} onChange={e=>setFCountry(e.target.value)} style={inp({ width:130 })}><option>সব</option>{(settings?.countries||COUNTRIES).map(c=><option key={c}>{c}</option>)}</select>
           {items.length===0 && <span style={{ fontSize:11, color:C.orange }}>নমুনা দেখাচ্ছে — যোগ করলে আপনারটা আসবে</span>}
         </div>
       )}
