@@ -69,6 +69,18 @@ export default function Tasks({ themeKey }) {
   const selectLink = (item) => { setLinkedItem(item); setLinkQuery(""); };
   const clearLink = () => setLinkedItem(null);
 
+  // ── Assignee: scalable search+chip picker (৩০০ জন হলেও UI ভারী হবে না) ──
+  const [assigneeQuery, setAssigneeQuery] = useState("");
+  const [assigneeRoleFilter, setAssigneeRoleFilter] = useState("all");
+  const assigneeResults = useMemo(() => {
+    let pool = assignableTeam.filter(t => !form.assignees.includes(t.id));
+    if (assigneeRoleFilter !== "all") pool = pool.filter(t => t.role === assigneeRoleFilter);
+    const q = assigneeQuery.trim().toLowerCase();
+    if (q) pool = pool.filter(t => t.name.toLowerCase().includes(q));
+    else if (assigneeRoleFilter === "all") return [];
+    return pool.slice(0, 8);
+  }, [assignableTeam, form.assignees, assigneeRoleFilter, assigneeQuery]);
+
   const createTask = async () => {
     if (!form.title || form.assignees.length===0) { showToast("Title ও অন্তত ১ জন দিন","err"); return; }
     const names = form.assignees.map(id => team.find(t=>t.id===id)?.name).filter(Boolean);
@@ -159,21 +171,56 @@ export default function Tasks({ themeKey }) {
             )}
           </div>
 
+          {/* Multi-assignee — search+chip pattern, ১০০+ মানুষ হলেও UI ভারী হবে না */}
           <div style={{ marginBottom:10 }}>
             <div style={{ fontSize:11, color:C.muted, marginBottom:6 }}>কাদের দেবেন (একাধিক নির্বাচন করা যাবে) *</div>
-            <div style={{ display:"flex", gap:6, flexWrap:"wrap" }}>
-              {assignableTeam.map(t=>{
-                const rInfo = ROLES[t.role] || { label:t.role, color:C.muted };
-                const sel = form.assignees.includes(t.id);
+
+            {form.assignees.length>0 && (
+              <div style={{ display:"flex", gap:6, flexWrap:"wrap", marginBottom:8 }}>
+                {form.assignees.map(id=>{
+                  const t = team.find(x=>x.id===id); if (!t) return null;
+                  const rInfo = ROLES[t.role]||{ label:t.role, color:C.muted };
+                  return (
+                    <span key={id} style={{ display:"flex", alignItems:"center", gap:5, background:`${rInfo.color}22`, color:rInfo.color, borderRadius:14, padding:"3px 4px 3px 10px", fontSize:11, fontWeight:600 }}>
+                      {t.name} <span style={{ opacity:0.7, fontSize:9 }}>{rInfo.label}</span>
+                      <button onClick={()=>toggleAssignee(id)} style={{ background:rInfo.color, color:"#fff", border:"none", borderRadius:"50%", width:16, height:16, fontSize:9, cursor:"pointer", lineHeight:1 }}>✕</button>
+                    </span>
+                  );
+                })}
+              </div>
+            )}
+
+            <div style={{ display:"flex", gap:5, flexWrap:"wrap", marginBottom:6 }}>
+              {["all",...ASSIGNABLE_ROLES].map(r=>{
+                const rInfo = r==="all" ? { label:"সব", color:C.text } : (ROLES[r]||{ label:r, color:C.muted });
+                const active = assigneeRoleFilter===r;
                 return (
-                  <button key={t.id} onClick={()=>toggleAssignee(t.id)}
-                    style={{ padding:"5px 12px", borderRadius:20, border:`1px solid ${sel?rInfo.color:C.border}`, background:sel?rInfo.color:"transparent", color:sel?"#fff":rInfo.color, fontSize:11, cursor:"pointer", fontFamily:"inherit", fontWeight:600 }}>
-                    {sel?"✓ ":""}{t.name} <span style={{ opacity:0.75 }}>· {rInfo.label}</span>
-                  </button>
+                  <button key={r} onClick={()=>setAssigneeRoleFilter(r)} style={{ padding:"3px 10px", borderRadius:14, border:`1px solid ${active?rInfo.color:C.border}`, background:active?rInfo.color:"transparent", color:active?"#fff":rInfo.color, fontSize:10, cursor:"pointer", fontFamily:"inherit", fontWeight:600 }}>{rInfo.label}</button>
                 );
               })}
-              {assignableTeam.length===0 && <span style={{ fontSize:11, color:C.muted }}>কোনো internal team member নেই।</span>}
             </div>
+
+            <div style={{ position:"relative" }}>
+              <input value={assigneeQuery} onChange={e=>setAssigneeQuery(e.target.value)} placeholder="নাম লিখে খুঁজুন..." style={inp()}/>
+              {assigneeResults.length>0 && (
+                <div style={{ position:"absolute", top:"100%", left:0, right:0, background:C.card, border:`1px solid ${C.border}`, borderRadius:8, marginTop:4, zIndex:50, maxHeight:220, overflowY:"auto", boxShadow:"0 4px 12px rgba(0,0,0,0.3)" }}>
+                  {assigneeResults.map(t=>{
+                    const rInfo = ROLES[t.role]||{ label:t.role, color:C.muted };
+                    return (
+                      <div key={t.id} onClick={()=>{ toggleAssignee(t.id); }} style={{ display:"flex", alignItems:"center", gap:8, padding:"9px 12px", cursor:"pointer", borderBottom:`1px solid ${C.border}` }}>
+                        <span style={{ width:8, height:8, borderRadius:"50%", background:rInfo.color, flexShrink:0 }}/>
+                        <span style={{ fontSize:13, flex:1 }}>{t.name}</span>
+                        <span style={{ fontSize:10, color:rInfo.color, fontWeight:600 }}>{rInfo.label}</span>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+              {assigneeQuery.trim().length===0 && assigneeRoleFilter==="all" && (
+                <div style={{ fontSize:10, color:C.muted, marginTop:4 }}>নাম লিখুন অথবা উপরে role filter বেছে নিন</div>
+              )}
+            </div>
+            {assignableTeam.length===0 && <span style={{ fontSize:11, color:C.muted }}>কোনো assignable member নেই।</span>}
           </div>
 
           <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fit,minmax(150px,1fr))", gap:10, marginBottom:12 }}>
