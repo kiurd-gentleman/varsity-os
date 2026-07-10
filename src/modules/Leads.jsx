@@ -28,19 +28,23 @@ export default function Leads({ themeKey }) {
   const [search, setSearch] = useState("");
   const [statusF, setStatusF] = useState("সব");
   const [showAdd, setShowAdd] = useState(false);
+
   const [openLead, setOpenLead] = useState(null);
+  const [allTasks, setAllTasks] = useState([]);
 
   const showToast = (msg, type="ok") => { setToast({msg,type}); setTimeout(()=>setToast(null),3000); };
 
   const reload = async () => {
-    const [ld, pf, br] = await Promise.all([
+    const [ld, pf, br, tk] = await Promise.all([
       getAll(COLLECTIONS.leads),
       getAll(COLLECTIONS.profiles),
       getAll(COLLECTIONS.branches),
+      getAll(COLLECTIONS.tasks),
     ]);
     setLeads(ld.filter(l=>!l.archived));
     setTeam(pf.filter(p=>p.role==="team_member"||p.role==="branch_manager"||p.role==="admin"));
     setBranches(br.filter(b=>!b.archived));
+    setAllTasks(tk.filter(t=>!t.archived));
     setLoading(false);
   };
   useEffect(() => { reload(); }, []);
@@ -132,7 +136,7 @@ export default function Leads({ themeKey }) {
   if (openLead) return (
     <LeadDetail
       themeKey={themeKey} lead={openLead} setOpenLead={setOpenLead}
-      team={team} branches={branches} profile={profile} isAdmin={isAdmin}
+      team={team} branches={branches} profile={profile} isAdmin={isAdmin} allTasks={allTasks}
       onStatus={changeStatus} onArchive={doArchive} reload={reload}
       cName={cName} bName={bName} showToast={showToast}
     />
@@ -206,7 +210,7 @@ export default function Leads({ themeKey }) {
   );
 }
 
-function LeadDetail({ themeKey, lead, setOpenLead, team, branches, profile, isAdmin, onStatus, onArchive, reload, cName, bName, showToast }) {
+function LeadDetail({ themeKey, lead, setOpenLead, team, branches, profile, isAdmin, allTasks, onStatus, onArchive, reload, cName, bName, showToast }) {
   const C = THEMES[themeKey];
   const inp = mkInp(C); const btn = mkBtn(C); const card = mkCard(C);
 
@@ -239,22 +243,25 @@ function LeadDetail({ themeKey, lead, setOpenLead, team, branches, profile, isAd
     if (!taskForm.assignedTo || !taskForm.purpose) { showToast("সব পূরণ করুন","err"); return; }
     const assignee = team.find(t=>t.id===taskForm.assignedTo);
     const task = {
-      leadId: local.id, leadName: local.name,
+      title: taskForm.purpose, purpose: taskForm.purpose, taskType:"Follow-up",
+      assignees: [taskForm.assignedTo], assigneeNames: [assignee?.name],
       assignedTo: taskForm.assignedTo, assignedToName: assignee?.name,
       assignedBy: profile?.id, assignedByName: profile?.name,
-      purpose: taskForm.purpose, dueAt: taskForm.dueAt || null,
-      statusText: "নতুন task", finishedAt: null,
+      dueAt: taskForm.dueAt || null, priority:"Important",
+      linkedType: "Lead", linkedId: local.id, linkedName: local.name,
+      statusText: "নতুন task — শুরু হয়নি", finishedAt: null,
       history: [{ text:"Task তৈরি", by:profile?.name, at:nowISO() }],
       archived: false, source:"lead",
     };
     await add(COLLECTIONS.tasks, task);
-    const tasks = [...(local.tasks||[]), { purpose:task.purpose, assignedToName:assignee?.name, at:nowISO() }];
-    setLocal(p=>({...p, tasks}));
-    await update(COLLECTIONS.leads, local.id, { tasks });
     await logActivity(profile?.id, profile?.name, "task দিয়েছেন", `${assignee?.name} — ${taskForm.purpose}`);
     setTaskForm({ assignedTo:"", purpose:"", dueAt:"" });
     showToast("✅ Task assign হয়েছে");
+    await reload();
   };
+
+  const linkedTasks = (allTasks||[]).filter(t => t.linkedType==="Lead" && t.linkedId===local.id)
+    .sort((a,b)=> new Date(b.createdAt)-new Date(a.createdAt));
 
   const convertToClient = async () => {
     const clientData = {
@@ -262,14 +269,17 @@ function LeadDetail({ themeKey, lead, setOpenLead, team, branches, profile, isAd
       country: local.country, course: local.course,
       counselorId: local.counselorId, branchId: local.branchId,
       fromLeadId: local.id,
-      chat: local.chat || [], notes: local.notes || [], tasks: local.tasks || [],
+      chat: local.chat || [], notes: local.notes || [],
       applicationStage: 0, visaStage: 0, archived: false,
       createdBy: profile?.name,
     };
-    await add(COLLECTIONS.clients, clientData);
+    const savedClient = await add(COLLECTIONS.clients, clientData);
+    for (const t of linkedTasks) {
+      await update(COLLECTIONS.tasks, t.id, { linkedType:"Client", linkedId: savedClient.id, linkedName: local.name });
+    }
     await update(COLLECTIONS.leads, local.id, { status:"Converted", convertedAt: nowISO() });
     await logActivity(profile?.id, profile?.name, "lead কে Client করেছেন", local.name);
-    showToast(`🎉 ${local.name} এখন Client! (chat+task সহ transfer হয়েছে)`);
+    showToast(`🎉 ${local.name} এখন Client! (chat+${linkedTasks.length}টি task সহ transfer হয়েছে)`);
     setTimeout(()=>{ setOpenLead(null); reload(); }, 1500);
   };
 
@@ -355,13 +365,17 @@ function LeadDetail({ themeKey, lead, setOpenLead, team, branches, profile, isAd
           <div style={{ marginBottom:10 }}><div style={{ fontSize:11, color:C.muted, marginBottom:3 }}>কী কাজ *</div><textarea value={taskForm.purpose} onChange={e=>setTaskForm(p=>({...p,purpose:e.target.value}))} rows={2} style={inp({ resize:"vertical" })}/></div>
           <button onClick={addTask} style={btn(C.purple,true)}>✅ Task Assign করুন</button>
 
-          {local.tasks?.length>0 && (
+          {linkedTasks.length>0 && (
             <div style={{ marginTop:14 }}>
-              <div style={{ fontSize:12, fontWeight:700, marginBottom:6 }}>দেওয়া Task সমূহ:</div>
-              {local.tasks.map((t,i)=>(
-                <div key={i} style={{ background:C.card2, borderRadius:8, padding:"8px 12px", marginBottom:6, fontSize:12 }}>
-                  <span style={{ fontWeight:600 }}>{t.purpose}</span> <span style={{ color:C.muted }}>→ {t.assignedToName}</span>
-                  <div style={{ fontSize:10, color:C.muted }}>{fmtDateTime(t.at)}</div>
+              <div style={{ fontSize:12, fontWeight:700, marginBottom:6 }}>দেওয়া Task সমূহ ({linkedTasks.length}):</div>
+              {linkedTasks.map((t)=>(
+                <div key={t.id} style={{ background:C.card2, borderRadius:8, padding:"8px 12px", marginBottom:6, fontSize:12 }}>
+                  <div style={{ display:"flex", justifyContent:"space-between", flexWrap:"wrap", gap:6 }}>
+                    <span style={{ fontWeight:600 }}>{t.title||t.purpose}</span>
+                    <span style={{ fontSize:10, fontWeight:700, color: t.finishedAt?C.green:C.yellow }}>{t.finishedAt?"✅ সম্পন্ন":"⏳ চলমান"}</span>
+                  </div>
+                  <div style={{ color:C.muted }}>→ {t.assigneeNames?.join(", ")||t.assignedToName} {t.taskType && `· 🏷️ ${t.taskType}`}</div>
+                  <div style={{ fontSize:10, color:C.muted }}>{fmtDateTime(t.createdAt)}</div>
                 </div>
               ))}
             </div>
