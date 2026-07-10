@@ -161,7 +161,7 @@ export default function Leads({ themeKey }) {
             {[["name","নাম *"],["phone","ফোন"],["email","ইমেইল"],["course","কোর্স"]].map(([k,l])=>(
               <div key={k}><div style={{ fontSize:11, color:C.muted, marginBottom:3 }}>{l}</div><input value={form[k]} onChange={e=>setF(k,e.target.value)} style={inp()}/></div>
             ))}
-            <div><div style={{ fontSize:11, color:C.muted, marginBottom:3 }}>দেশ</div><select value={form.country} onChange={e=>setF("country",e.target.value)} style={inp()}>{COUNTRIES.map(c=><option key={c}>{c}</option>)}</select></div>
+            <div><div style={{ fontSize:11, color:C.muted, marginBottom:3 }}>দেশ</div><select value={form.country} onChange={e=>setF("country",e.target.value)} style={inp()}>{(settings?.countries||COUNTRIES).map(c=><option key={c}>{c}</option>)}</select></div>
             <div><div style={{ fontSize:11, color:C.muted, marginBottom:3 }}>উৎস</div><select value={form.source} onChange={e=>setF("source",e.target.value)} style={inp()}>{SOURCES.map(s=><option key={s}>{s}</option>)}</select></div>
             <div><div style={{ fontSize:11, color:C.muted, marginBottom:3 }}>অগ্রাধিকার</div><select value={form.priority} onChange={e=>setF("priority",e.target.value)} style={inp()}><option>High</option><option>Medium</option><option>Low</option></select></div>
             {!isTeamMember && <div><div style={{ fontSize:11, color:C.muted, marginBottom:3 }}>Branch</div><select value={form.branchId} onChange={e=>setF("branchId",e.target.value)} style={inp()}><option value="">— নির্বাচন —</option>{branches.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}</select></div>}
