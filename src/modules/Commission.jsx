@@ -70,7 +70,7 @@ function VisaCommission({ themeKey }) {
       clientId: client.id, clientName: client.name, counselorId: client.counselorId||null,
       counselorName: cName(client.counselorId), country: client.country,
       type: rule.type, rate: rule.amount, revenueBase: rule.type==="percent"?Number(revenueInput[client.id]||0):null,
-      amount, status:"pending", createdBy: profile?.name,
+      amount, status:"pending", createdBy: profile?.name, commissionFor:"counselor",
     });
     await logActivity(profile?.id, profile?.name, "commission generate", `${client.name} — ${fmtMoney(amount)}`);
     showToast(`✅ ${fmtMoney(amount)} commission তৈরি হয়েছে`);
@@ -83,7 +83,7 @@ function VisaCommission({ themeKey }) {
     await reload();
   };
 
-  const visible = isTeamMember ? commissions.filter(c=>c.counselorId===profile?.id) : commissions;
+  const visible = (isTeamMember ? commissions.filter(c=>c.counselorId===profile?.id) : commissions).filter(c=>c.commissionFor!=="partner");
   const totalPending = visible.filter(c=>c.status==="pending").reduce((s,c)=>s+c.amount,0);
   const totalPaid = visible.filter(c=>c.status==="paid").reduce((s,c)=>s+c.amount,0);
 
