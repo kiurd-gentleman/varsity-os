@@ -31,7 +31,6 @@ export default function AppLayout({ themeKey, setThemeKey, active, setActive, ch
   const [menuOpen, setMenuOpen] = useState(false);
   const [onlineCount, setOnlineCount] = useState(0);
 
-  // ── Presence heartbeat: প্রতি ৪০ সেকেন্ডে নিজের lastSeen আপডেট + কতজন online গণনা ──
   useEffect(() => {
     if (!profile?.id) return;
     const beat = async () => {
