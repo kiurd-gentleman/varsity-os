@@ -21,7 +21,7 @@ export default function Branches({ themeKey }) {
 
   const showToast = (msg,type="ok") => { setToast({msg,type}); setTimeout(()=>setToast(null),3000); };
 
-  const BLANK = { name:"", city:"", address:"", phones:[""], emails:[""], officeStart:"10:00", officeEnd:"18:00", isHead:false };
+  const BLANK = { name:"", city:"", address:"", phones:[""], emails:[""], officeStart:"10:00", officeEnd:"18:00", isHead:false, lat:"", lng:"" };
   const [form, setForm] = useState(BLANK);
   const setF = (k,v)=>setForm(p=>({...p,[k]:v}));
 
@@ -44,6 +44,8 @@ export default function Branches({ themeKey }) {
       ...form,
       phones: form.phones.filter(p=>p.trim()),
       emails: form.emails.filter(e=>e.trim()),
+      lat: form.lat ? Number(form.lat) : null,
+      lng: form.lng ? Number(form.lng) : null,
       archived: false,
     };
     if (editId) {
@@ -60,7 +62,7 @@ export default function Branches({ themeKey }) {
 
   const startEdit = (b) => {
     setEditId(b.id);
-    setForm({ name:b.name||"", city:b.city||"", address:b.address||"", phones:b.phones?.length?b.phones:[""], emails:b.emails?.length?b.emails:[""], officeStart:b.officeStart||"10:00", officeEnd:b.officeEnd||"18:00", isHead:b.isHead||false });
+    setForm({ name:b.name||"", city:b.city||"", address:b.address||"", phones:b.phones?.length?b.phones:[""], emails:b.emails?.length?b.emails:[""], officeStart:b.officeStart||"10:00", officeEnd:b.officeEnd||"18:00", isHead:b.isHead||false, lat:b.lat??"", lng:b.lng??"" });
     setShowForm(true);
   };
 
@@ -94,7 +96,23 @@ export default function Branches({ themeKey }) {
           <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fit,minmax(150px,1fr))", gap:10, marginBottom:12 }}>
             <div><div style={{ fontSize:11, color:C.muted, marginBottom:3 }}>Branch নাম *</div><input value={form.name} onChange={e=>setF("name",e.target.value)} style={inp()}/></div>
             <div><div style={{ fontSize:11, color:C.muted, marginBottom:3 }}>City</div><input value={form.city} onChange={e=>setF("city",e.target.value)} style={inp()}/></div>
+            
             <div style={{ gridColumn:"1/-1" }}><div style={{ fontSize:11, color:C.muted, marginBottom:3 }}>ঠিকানা</div><input value={form.address} onChange={e=>setF("address",e.target.value)} style={inp()}/></div>
+            <div style={{ gridColumn:"1/-1" }}>
+              <div style={{ fontSize:11, color:C.muted, marginBottom:3 }}>📍 Location (nearest-branch suggestion এর জন্য — ঐচ্ছিক)</div>
+              <div style={{ display:"flex", gap:8, alignItems:"center", flexWrap:"wrap" }}>
+                <input type="number" step="any" placeholder="Latitude" value={form.lat} onChange={e=>setF("lat",e.target.value)} style={inp({ width:120 })}/>
+                <input type="number" step="any" placeholder="Longitude" value={form.lng} onChange={e=>setF("lng",e.target.value)} style={inp({ width:120 })}/>
+                <button type="button" onClick={()=>{
+                  if (!navigator.geolocation) { showToast("এই device এ location সাপোর্ট নেই","err"); return; }
+                  navigator.geolocation.getCurrentPosition(
+                    (pos)=>{ setF("lat", pos.coords.latitude.toFixed(6)); setF("lng", pos.coords.longitude.toFixed(6)); showToast("✅ বর্তমান location বসানো হয়েছে"); },
+                    ()=> showToast("Location permission দেওয়া হয়নি","err")
+                  );
+                }} style={btn(C.accent2,false,true)}>📍 এই মুহূর্তের Location বসান</button>
+              </div>
+            </div>
+
             <div><div style={{ fontSize:11, color:C.muted, marginBottom:3 }}>অফিস শুরু</div><input type="time" value={form.officeStart} onChange={e=>setF("officeStart",e.target.value)} style={inp()}/></div>
             <div><div style={{ fontSize:11, color:C.muted, marginBottom:3 }}>অফিস শেষ</div><input type="time" value={form.officeEnd} onChange={e=>setF("officeEnd",e.target.value)} style={inp()}/></div>
           </div>
