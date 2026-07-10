@@ -118,7 +118,9 @@ function ClientDetail({ themeKey, client, setOpen, team, branches, profile, canA
   const [noteText, setNoteText] = useState("");
   const [addMemberId, setAddMemberId] = useState("");
   const [addDept, setAddDept] = useState("Marketing");
-  const DEPARTMENTS = ["Marketing","Sales","Counselor","Admission","Visa","Documentation","Other"];
+  
+  const { settings: _clientSettings } = useAuth();
+  const DEPARTMENTS = _clientSettings?.departments || ["Marketing","Sales","Counselor","Admission","Visa","Documentation","Other"];
 
   const addTeamMember = async () => {
     if (!addMemberId) return;
