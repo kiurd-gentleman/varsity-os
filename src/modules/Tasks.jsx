@@ -6,7 +6,7 @@ import { getAll, add, update, archive, logActivity } from "../lib/firestore-help
 import { COLLECTIONS, ROLES, nowISO, fmtDateTime, daysLeft } from "../lib/datamodel";
 
 const TASK_TYPES_FALLBACK = ["Call","Email","Document Review","Meeting","Follow-up","Internal","Other"];
-const ASSIGNABLE_ROLES = ["admin","branch_manager","team_member","intern"];
+const ASSIGNABLE_ROLES = ["admin","branch_manager","team_member","intern","partner","aggregator"]; // Student বাদে সবাই task পাবে
 
 export default function Tasks({ themeKey }) {
   const C = THEMES[themeKey];
