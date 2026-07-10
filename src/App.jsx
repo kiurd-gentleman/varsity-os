@@ -20,6 +20,7 @@ import Payments from "./modules/Payments";
 import Accounts from "./modules/Accounts";
 import Chat from "./modules/Chat";
 import Settings from "./modules/Settings";
+import Aggregators from "./modules/Aggregators";
 
 // ── Attribution Capture (first-touch — একবার set হলে session এ বদলাবে না) ──
 // ?ref=<partnerId> → Smart Partner referral
@@ -81,6 +82,7 @@ function Dashboards({ themeKey, setThemeKey }) {
       {active==="accounts" && <Accounts themeKey={themeKey} />}
       {active==="chat" && <Chat themeKey={themeKey} />}
       {active==="settings" && <Settings themeKey={themeKey} />}
+      {active==="aggregators" && <Aggregators themeKey={themeKey} />}
       {MODULE_INFO[active] && <ModulePlaceholder {...MODULE_INFO[active]} themeKey={themeKey} />}
     </AppLayout>
   );
