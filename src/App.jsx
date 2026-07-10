@@ -20,6 +20,14 @@ import Accounts from "./modules/Accounts";
 import Chat from "./modules/Chat";
 import Settings from "./modules/Settings";
 
+// ── Smart Partner Share Link Capture ──
+// কেউ ?ref=<partnerId> দিয়ে site এ ঢুকলে সেটা মনে রাখা হবে (নতুন signup এ ব্যবহার হবে)
+if (typeof window !== "undefined") {
+  const params = new URLSearchParams(window.location.search);
+  const ref = params.get("ref");
+  if (ref) { try { sessionStorage.setItem("vos_ref_partner", ref); } catch {} }
+}
+
 function ModulePlaceholder({ name, icon, step, themeKey }) {
   const C = THEMES[themeKey];
   return (
