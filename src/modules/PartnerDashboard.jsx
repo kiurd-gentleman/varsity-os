@@ -2,7 +2,7 @@
 import { useState, useEffect } from "react";
 import { useAuth } from "../contexts/AuthContext";
 import { THEMES, mkBtn, mkCard } from "../lib/theme";
-import { getAll } from "../lib/firestore-helpers";
+import { getAll, update, logActivity } from "../lib/firestore-helpers";
 import { COLLECTIONS, fmtMoney, fmtDate, fmtDateTime } from "../lib/datamodel";
 
 export default function PartnerDashboard({ themeKey }) {
@@ -14,17 +14,26 @@ export default function PartnerDashboard({ themeKey }) {
   const [loading, setLoading] = useState(true);
   const [referred, setReferred] = useState([]);
   const [commissions, setCommissions] = useState([]);
+  const [branches, setBranches] = useState([]);
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
     (async () => {
       setLoading(true);
-      const [clients, comms] = await Promise.all([ getAll(COLLECTIONS.clients), getAll(COLLECTIONS.commissions) ]);
+      const [clients, comms, br] = await Promise.all([ getAll(COLLECTIONS.clients), getAll(COLLECTIONS.commissions), getAll(COLLECTIONS.branches) ]);
       setReferred(clients.filter(c => c.referredByPartnerId === profile?.id && !c.archived));
       setCommissions(comms.filter(c => c.partnerId === profile?.id && c.commissionFor === "partner" && !c.archived));
+      setBranches(br.filter(b=>!b.archived).map(b=>({ id:b.id, name:b.name })));
       setLoading(false);
     })();
   }, [profile]);
+
+  const bName = (id) => branches.find(b=>b.id===id)?.name || "নির্ধারিত হয়নি";
+  const setStudentBranch = async (clientId, branchId) => {
+    await update(COLLECTIONS.clients, clientId, { branchId, branchSuggestedByPartner: true });
+    await logActivity(profile?.id, profile?.name, "Partner branch suggest করেছেন", clientId);
+    setReferred(prev => prev.map(c => c.id===clientId ? { ...c, branchId } : c));
+  };
 
   const shareLink = typeof window !== "undefined"
     ? `${window.location.origin}${window.location.pathname}?ref=${profile?.id||""}`
@@ -82,6 +91,14 @@ export default function PartnerDashboard({ themeKey }) {
                 ) : (
                   <div style={{ fontSize:10, color:C.muted, marginTop:4 }}>বিস্তারিত status team এর অনুমতি সাপেক্ষে দেখা যাবে।</div>
                 )}
+                <div style={{ marginTop:8, display:"flex", alignItems:"center", gap:8, flexWrap:"wrap" }}>
+                  <span style={{ fontSize:11, color:C.muted }}>🏢 Branch:</span>
+                  <select value={c.branchId||""} onChange={e=>setStudentBranch(c.id, e.target.value)} style={{ fontSize:11, padding:"4px 8px", borderRadius:6, background:C.card, color:C.text, border:`1px solid ${C.border}` }}>
+                    <option value="">— নির্বাচন করুন —</option>
+                    {branches.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}
+                  </select>
+                  {!c.branchId && <span style={{ fontSize:9, color:C.yellow }}>⚠️ Branch নির্ধারণ বাকি</span>}
+                </div>
               </div>
             ))}
           </div>
