@@ -1,8 +1,8 @@
 // VarsityOS · Team Module
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useAuth } from "../contexts/AuthContext";
 import { THEMES, mkInp, mkBtn, mkCard } from "../lib/theme";
-import { getAll, add, update, archive, set, logActivity } from "../lib/firestore-helpers";
+import { getAll, add, update, archive, set, uploadFile, logActivity } from "../lib/firestore-helpers";
 import { COLLECTIONS, ROLES, nowISO } from "../lib/datamodel";
 import { createUserWithEmailAndPassword } from "firebase/auth";
 import { auth } from "../lib/firebase";
@@ -11,6 +11,22 @@ export default function Team({ themeKey }) {
   const C = THEMES[themeKey];
   const inp = mkInp(C); const btn = mkBtn(C); const card = mkCard(C);
   const { profile, settings, isAdmin, isBranchManager } = useAuth();
+  const agreementRefs = useRef({});
+  const [uploadingId, setUploadingId] = useState(null);
+
+  const uploadAgreement = async (memberId, file) => {
+    if (!file) return;
+    setUploadingId(memberId);
+    try {
+      const res = await uploadFile(`agreements/partners/${memberId}`, file);
+      await update(COLLECTIONS.profiles, memberId, {
+        agreementFile: { url: res.url, name: res.name, uploadedAt: nowISO(), uploadedBy: profile?.name },
+      });
+      showToast("✅ Agreement আপলোড হয়েছে");
+      await reload();
+    } catch (e) { showToast("❌ Upload ব্যর্থ হয়েছে","err"); }
+    setUploadingId(null);
+  };
 
   const [loading, setLoading] = useState(true);
   const [members, setMembers] = useState([]);
@@ -158,6 +174,20 @@ export default function Team({ themeKey }) {
                 </div>
                 {m.active===false && <div style={{ fontSize:10, color:C.red }}>নিষ্ক্রিয়</div>}
               </div>
+              {m.role === "partner" && (
+                <div style={{ display:"flex", flexDirection:"column", gap:4, alignItems:"flex-end" }}>
+                  <div style={{ fontSize:9, color:C.muted }}>📄 Agreement</div>
+                  {m.agreementFile ? (
+                    <div style={{ display:"flex", gap:4 }}>
+                      <a href={m.agreementFile.url} target="_blank" rel="noreferrer" style={{ ...btn(C.accent2,false,true), textDecoration:"none" }}>⬇ Download</a>
+                      {isAdmin && <button onClick={()=>agreementRefs.current[m.id]?.click()} style={btn(C.yellow,false,true)}>🔄</button>}
+                    </div>
+                  ) : (
+                    isAdmin && <button onClick={()=>agreementRefs.current[m.id]?.click()} disabled={uploadingId===m.id} style={btn(C.orange,false,true)}>{uploadingId===m.id?"⏳":"📤 Upload"}</button>
+                  )}
+                  {isAdmin && <input ref={el=>agreementRefs.current[m.id]=el} type="file" accept=".pdf" style={{ display:"none" }} onChange={e=>e.target.files[0]&&uploadAgreement(m.id, e.target.files[0])}/>}
+                </div>
+              )}
               {isAdmin && m.id!==profile?.id && (
                 <div style={{ display:"flex", gap:4, flexDirection:"column" }}>
                   <button onClick={()=>toggleActive(m)} style={btn(m.active===false?C.green:C.yellow,false,true)}>{m.active===false?"সক্রিয়":"নিষ্ক্রিয়"}</button>
