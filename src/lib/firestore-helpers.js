@@ -1,7 +1,4 @@
 // VarsityOS · Firestore Helpers
-// Database এর সাথে কথা বলার সহজ function গুলো।
-// সব module এই function গুলো ব্যবহার করবে — একই নিয়মে data save/load হবে।
-// ═══════════════════════════════════════════════════════════════
 import { db, storage } from "./firebase";
 import {
   collection, doc, getDoc, getDocs, setDoc, addDoc, updateDoc,
@@ -10,7 +7,6 @@ import {
 import { ref, uploadBytes, getDownloadURL, deleteObject } from "firebase/storage";
 import { COLLECTIONS, DEFAULT_SETTINGS, nowISO } from "./datamodel";
 
-// ── READ: সব document একটা collection থেকে ─────────────────────
 export async function getAll(collName) {
   try {
     const snap = await getDocs(collection(db, collName));
@@ -18,7 +14,6 @@ export async function getAll(collName) {
   } catch (e) { console.error(`getAll(${collName})`, e); return []; }
 }
 
-// ── READ: শর্ত অনুযায়ী (যেমন: এই branch এর সব lead) ───────────
 export async function getWhere(collName, field, value) {
   try {
     const q = query(collection(db, collName), where(field, "==", value));
@@ -27,7 +22,6 @@ export async function getWhere(collName, field, value) {
   } catch (e) { console.error(`getWhere(${collName})`, e); return []; }
 }
 
-// ── READ: একটা নির্দিষ্ট document ──────────────────────────────
 export async function getOne(collName, id) {
   try {
     const snap = await getDoc(doc(db, collName, id));
@@ -35,17 +29,15 @@ export async function getOne(collName, id) {
   } catch (e) { console.error(`getOne(${collName})`, e); return null; }
 }
 
-// ── CREATE: নতুন document যোগ (auto ID) ────────────────────────
 export async function add(collName, data) {
   try {
-    const ref = await addDoc(collection(db, collName), {
+    const docRef = await addDoc(collection(db, collName), {
       ...data, createdAt: nowISO(), updatedAt: nowISO(),
     });
-    return { id: ref.id, ...data };
+    return { id: docRef.id, ...data };
   } catch (e) { console.error(`add(${collName})`, e); throw e; }
 }
 
-// ── CREATE/SET: নির্দিষ্ট ID দিয়ে document ─────────────────────
 export async function set(collName, id, data) {
   try {
     await setDoc(doc(db, collName, id), { ...data, updatedAt: nowISO() }, { merge: true });
@@ -53,7 +45,6 @@ export async function set(collName, id, data) {
   } catch (e) { console.error(`set(${collName})`, e); throw e; }
 }
 
-// ── UPDATE: বিদ্যমান document বদলানো ───────────────────────────
 export async function update(collName, id, fields) {
   try {
     await updateDoc(doc(db, collName, id), { ...fields, updatedAt: nowISO() });
@@ -61,12 +52,10 @@ export async function update(collName, id, fields) {
   } catch (e) { console.error(`update(${collName})`, e); throw e; }
 }
 
-// ── ARCHIVE: মুছি না — শুধু archived:true (কিছুই হারায় না) ─────
 export async function archive(collName, id) {
   return update(collName, id, { archived: true, archivedAt: nowISO() });
 }
 
-// ── LIVE: real-time listen (chat, notification এর জন্য) ────────
 export function listen(collName, callback, opts = {}) {
   try {
     let q = collection(db, collName);
@@ -79,7 +68,6 @@ export function listen(collName, callback, opts = {}) {
   } catch (e) { console.error(`listen(${collName})`, e); return () => {}; }
 }
 
-// ── FILE UPLOAD: document/ছবি upload → link ফেরত ───────────────
 export async function uploadFile(path, file) {
   try {
     const fileRef = ref(storage, `${path}/${Date.now()}-${file.name}`);
@@ -94,7 +82,6 @@ export async function deleteFile(fullPath) {
   catch (e) { console.error("deleteFile", e); return false; }
 }
 
-// ── SETTINGS: Central Settings load (না থাকলে default তৈরি) ────
 export async function loadSettings() {
   try {
     const snap = await getDoc(doc(db, COLLECTIONS.settings, "central"));
@@ -111,7 +98,6 @@ export async function saveSettings(settings) {
   } catch (e) { console.error("saveSettings", e); throw e; }
 }
 
-// ── ACTIVITY LOG: কে কী করল (Dashboard report এর জন্য) ─────────
 export async function logActivity(userId, userName, action, detail = "") {
   try {
     await addDoc(collection(db, COLLECTIONS.activityLog), {
