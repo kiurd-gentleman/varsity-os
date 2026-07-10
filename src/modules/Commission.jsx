@@ -3,7 +3,7 @@ import { useState, useEffect, useMemo } from "react";
 import { useAuth } from "../contexts/AuthContext";
 import { THEMES, mkInp, mkBtn, mkCard } from "../lib/theme";
 import { getAll, add, update, logActivity } from "../lib/firestore-helpers";
-import { COLLECTIONS, VISA_STAGES, DEFAULT_COMMISSION_RULES, DEFAULT_REFERRAL_RATES, nowISO, fmtDate, fmtDateTime, fmtMoney } from "../lib/datamodel";
+import { COLLECTIONS, VISA_STAGES, DEFAULT_COMMISSION_RULES, DEFAULT_REFERRAL_RATES, DEFAULT_VISA_PAYOUT_DELAY_MONTHS, DEFAULT_PARTNER_COMMISSION, nowISO, fmtDate, fmtDateTime, fmtMoney } from "../lib/datamodel";
 
 export default function Commission({ themeKey }) {
   const C = THEMES[themeKey];
@@ -16,12 +16,14 @@ export default function Commission({ themeKey }) {
 
   return (
     <div>
-      <div style={{ display:"flex", gap:2, marginBottom:16, borderBottom:`1px solid ${C.border}` }}>
+      <div style={{ display:"flex", gap:2, marginBottom:16, borderBottom:`1px solid ${C.border}`, overflowX:"auto" }}>
         <button style={CT(tab==="visa")} onClick={()=>setTab("visa")}>🎓 Visa Commission</button>
         <button style={CT(tab==="referral",C.purple)} onClick={()=>setTab("referral")}>🎁 Share & Earn</button>
+        <button style={CT(tab==="partner","#FF6B9D")} onClick={()=>setTab("partner")}>🤝 Partner Commission</button>
       </div>
       {tab==="visa" && <VisaCommission themeKey={themeKey}/>}
       {tab==="referral" && <ReferralLedger themeKey={themeKey}/>}
+      {tab==="partner" && <PartnerCommission themeKey={themeKey}/>}
     </div>
   );
 }
@@ -250,6 +252,153 @@ function ReferralLedger({ themeKey }) {
           </div>
         ))}
         {visible.length===0 && <div style={{ ...card({ padding:30, textAlign:"center", color:C.muted }) }}>কোনো referral নেই।</div>}
+      </div>
+    </div>
+  );
+}
+
+// ═══════════════════════════════════════════════════════════════
+// PARTNER COMMISSION — Smart Partner এর File Open + Visa Approved কমিশন
+// Country-wise visa payout delay সহ (যেমন UK: visa approved এর ৪ মাস পর)
+// ═══════════════════════════════════════════════════════════════
+function PartnerCommission({ themeKey }) {
+  const C = THEMES[themeKey];
+  const inp = mkInp(C); const btn = mkBtn(C); const card = mkCard(C);
+  const { profile, settings, isAdmin, isBranchManager } = useAuth();
+  const canManage = isAdmin || isBranchManager;
+  const delayMonths = settings?.visaPayoutDelayMonths || DEFAULT_VISA_PAYOUT_DELAY_MONTHS;
+  const defaultAmounts = DEFAULT_PARTNER_COMMISSION;
+
+  const [loading, setLoading] = useState(true);
+  const [clients, setClients] = useState([]);
+  const [commissions, setCommissions] = useState([]);
+  const [partners, setPartners] = useState([]);
+  const [toast, setToast] = useState(null);
+  const [amountInput, setAmountInput] = useState({});
+  const showToast = (msg) => { setToast(msg); setTimeout(()=>setToast(null),3000); };
+
+  const reload = async () => {
+    const [cl, cm, pf] = await Promise.all([ getAll(COLLECTIONS.clients), getAll(COLLECTIONS.commissions), getAll(COLLECTIONS.profiles) ]);
+    setClients(cl.filter(c=>!c.archived && c.referredByPartnerId && c.partnerConfirmed===true));
+    setCommissions(cm.filter(c=>!c.archived && c.commissionFor==="partner"));
+    setPartners(pf.filter(p=>p.role==="partner"));
+    setLoading(false);
+  };
+  useEffect(()=>{ reload(); }, []);
+
+  const pName = (id) => partners.find(p=>p.id===id)?.name || "—";
+  const hasCommission = (clientId, milestone) => commissions.some(c=>c.clientId===clientId && c.milestone===milestone);
+  const eligibleDate = (client) => {
+    if (!client.visaApprovedAt) return null;
+    const d = new Date(client.visaApprovedAt);
+    const months = delayMonths[client.country] ?? delayMonths.Other ?? 3;
+    d.setMonth(d.getMonth() + months);
+    return d;
+  };
+
+  const generateCommission = async (client, milestone, amount) => {
+    if (!amount || Number(amount) <= 0) { showToast("সঠিক amount দিন"); return; }
+    await add(COLLECTIONS.commissions, {
+      clientId: client.id, clientName: client.name, partnerId: client.referredByPartnerId,
+      partnerName: pName(client.referredByPartnerId), country: client.country,
+      milestone, amount: Number(amount), status:"pending", commissionFor:"partner", createdBy: profile?.name,
+    });
+    await logActivity(profile?.id, profile?.name, "Partner commission generate", `${client.name} — ${milestone} — ${fmtMoney(amount)}`);
+    showToast(`✅ ${milestone} commission তৈরি হয়েছে`);
+    await reload();
+  };
+
+  const markPaid = async (c) => {
+    await update(COLLECTIONS.commissions, c.id, { status:"paid", paidAt: nowISO(), paidBy: profile?.name });
+    showToast("✅ Paid করা হয়েছে");
+    await reload();
+  };
+
+  const fileOpenPending = clients.filter(c => !hasCommission(c.id, "File Open"));
+  const visaPending = clients.filter(c => {
+    if (c.visaStage !== VISA_STAGES.length-1) return false;
+    if (hasCommission(c.id, "Visa Approved")) return false;
+    return true;
+  });
+
+  const totalPending = commissions.filter(c=>c.status==="pending").reduce((s,c)=>s+Number(c.amount||0),0);
+  const totalPaid = commissions.filter(c=>c.status==="paid").reduce((s,c)=>s+Number(c.amount||0),0);
+
+  if (loading) return <div style={{ color:C.muted, textAlign:"center", padding:30 }}>লোড হচ্ছে...</div>;
+
+  return (
+    <div>
+      {toast && <div style={{ position:"fixed", top:70, right:16, zIndex:9999, background:"#FF6B9D", color:"#fff", borderRadius:10, padding:"11px 18px", fontWeight:700, fontSize:13 }}>{toast}</div>}
+
+      <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fit,minmax(120px,1fr))", gap:10, marginBottom:16 }}>
+        <div style={{ ...card({ padding:12, textAlign:"center", border:"1px solid #FF6B9D44" }) }}><div style={{ fontSize:11, color:C.muted }}>Confirmed Referral</div><div style={{ fontSize:18, fontWeight:800, color:"#FF6B9D" }}>{clients.length}</div></div>
+        <div style={{ ...card({ padding:12, textAlign:"center", border:`1px solid ${C.yellow}44` }) }}><div style={{ fontSize:11, color:C.muted }}>Pending</div><div style={{ fontSize:18, fontWeight:800, color:C.yellow }}>{fmtMoney(totalPending)}</div></div>
+        <div style={{ ...card({ padding:12, textAlign:"center", border:`1px solid ${C.green}44` }) }}><div style={{ fontSize:11, color:C.muted }}>Paid</div><div style={{ fontSize:18, fontWeight:800, color:C.green }}>{fmtMoney(totalPaid)}</div></div>
+      </div>
+
+      {canManage && fileOpenPending.length>0 && (
+        <div style={{ ...card({ padding:16, marginBottom:16, border:"1px solid #FF6B9D44" }) }}>
+          <div style={{ fontWeight:700, color:"#FF6B9D", marginBottom:10 }}>📂 File-Open Commission বাকি ({fileOpenPending.length})</div>
+          {fileOpenPending.map(c=>(
+            <div key={c.id} style={{ background:C.card2, borderRadius:8, padding:12, marginBottom:8 }}>
+              <div style={{ display:"flex", justifyContent:"space-between", flexWrap:"wrap", gap:8, alignItems:"center" }}>
+                <div>
+                  <div style={{ fontWeight:700, fontSize:13 }}>{c.name}</div>
+                  <div style={{ fontSize:11, color:C.muted }}>Partner: {pName(c.referredByPartnerId)} · {c.country}</div>
+                </div>
+                <input type="number" placeholder="Amount" defaultValue={defaultAmounts.fileOpenAmount} onChange={e=>setAmountInput(p=>({...p,[c.id+"_fo"]:e.target.value}))} style={inp({ width:110 })}/>
+                <button onClick={()=>generateCommission(c,"File Open", amountInput[c.id+"_fo"] ?? defaultAmounts.fileOpenAmount)} style={btn("#FF6B9D",true,true)}>✅ Generate</button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {canManage && visaPending.length>0 && (
+        <div style={{ ...card({ padding:16, marginBottom:16, border:"1px solid #FF6B9D44" }) }}>
+          <div style={{ fontWeight:700, color:"#FF6B9D", marginBottom:10 }}>🛂 Visa Commission বাকি ({visaPending.length})</div>
+          {visaPending.map(c=>{
+            const eDate = eligibleDate(c);
+            const isEligible = eDate && eDate <= new Date();
+            return (
+              <div key={c.id} style={{ background:C.card2, borderRadius:8, padding:12, marginBottom:8 }}>
+                <div style={{ display:"flex", justifyContent:"space-between", flexWrap:"wrap", gap:8, alignItems:"center" }}>
+                  <div>
+                    <div style={{ fontWeight:700, fontSize:13 }}>{c.name}</div>
+                    <div style={{ fontSize:11, color:C.muted }}>Partner: {pName(c.referredByPartnerId)} · {c.country} · {delayMonths[c.country]??delayMonths.Other??3} মাস delay</div>
+                    {!isEligible && eDate && <div style={{ fontSize:11, color:C.yellow }}>⏳ Eligible: {fmtDate(eDate.toISOString())}</div>}
+                  </div>
+                  {isEligible ? (<>
+                    <input type="number" placeholder="Amount" defaultValue={defaultAmounts.visaAmount} onChange={e=>setAmountInput(p=>({...p,[c.id+"_va"]:e.target.value}))} style={inp({ width:110 })}/>
+                    <button onClick={()=>generateCommission(c,"Visa Approved", amountInput[c.id+"_va"] ?? defaultAmounts.visaAmount)} style={btn("#FF6B9D",true,true)}>✅ Generate</button>
+                  </>) : (
+                    <span style={{ fontSize:11, color:C.muted, background:C.border, padding:"5px 10px", borderRadius:6 }}>⏳ এখনো সময় হয়নি</span>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      <div style={{ display:"flex", flexDirection:"column", gap:10 }}>
+        {commissions.map(c=>(
+          <div key={c.id} style={{ ...card({ padding:14, border:`1px solid ${c.status==="paid"?C.green+"44":C.yellow+"44"}` }) }}>
+            <div style={{ display:"flex", justifyContent:"space-between", gap:8, flexWrap:"wrap" }}>
+              <div>
+                <div style={{ fontWeight:800, fontSize:14 }}>{c.clientName}</div>
+                <div style={{ fontSize:11, color:C.muted }}>Partner: {c.partnerName} · {c.milestone} · {c.country}</div>
+                <div style={{ fontSize:10, color:C.muted }}>{fmtDateTime(c.createdAt)}</div>
+              </div>
+              <div style={{ textAlign:"right" }}>
+                <div style={{ fontSize:16, fontWeight:800, color:"#FF6B9D" }}>{fmtMoney(c.amount)}</div>
+                <span style={{ background:`${c.status==="paid"?C.green:C.yellow}18`, color:c.status==="paid"?C.green:C.yellow, borderRadius:20, padding:"2px 9px", fontSize:10, fontWeight:700 }}>{c.status==="paid"?"✅ Paid":"⏳ Pending"}</span>
+              </div>
+            </div>
+            {canManage && c.status==="pending" && <button onClick={()=>markPaid(c)} style={{ ...btn(C.green,true,true), marginTop:8 }}>✅ Paid করুন</button>}
+          </div>
+        ))}
+        {commissions.length===0 && <div style={{ ...card({ padding:30, textAlign:"center", color:C.muted }) }}>কোনো partner commission নেই।</div>}
       </div>
     </div>
   );
