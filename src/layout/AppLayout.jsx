@@ -21,6 +21,7 @@ const MENU = [
   { key:"chat",         label:"Chat",          icon:"💬", perm:"chat" },
   { key:"blog",         label:"Blog",          icon:"📝", perm:"blog" },
   { key:"settings",     label:"Settings",      icon:"⚙️", perm:"settings" },
+  { key:"aggregators",  label:"Aggregators",   icon:"🏛️", perm:"manageAggregators" },
 ];
 
 export default function AppLayout({ themeKey, setThemeKey, active, setActive, children }) {
