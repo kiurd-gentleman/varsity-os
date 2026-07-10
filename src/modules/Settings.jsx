@@ -26,6 +26,13 @@ const LIST_DEFS = [
   { key:"countries", label:"🌍 Country" },
   { key:"partnerTypes", label:"🤝 Smart Partner Type" },
   { key:"aggregatorCompanies", label:"🏛️ Aggregator Company" },
+  { key:"paymentMethods", label:"💳 Payment Method" },
+  { key:"paymentPurposes", label:"💰 Payment উদ্দেশ্য" },
+  { key:"appointmentPurposes", label:"📅 Appointment উদ্দেশ্য" },
+  { key:"courseQuickFilters", label:"🔗 Course Quick-Filter Tag" },
+  { key:"courseLevels", label:"🎓 Course Level" },
+  { key:"scholarshipTags", label:"🏷️ Scholarship Tag" },
+  { key:"scholarshipLevels", label:"🎓 Scholarship Level" },
 ];
 
 export default function Settings({ themeKey }) {
