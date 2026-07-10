@@ -1,6 +1,6 @@
 // VarsityOS · Course Finder Module
 // Browse + AI Search + Excel + JSON Import (Bulk/Single, Upsert by slug)
-// + Export/Import lifecycle + Manage + Apply Now (→ Lead তৈরি)
+// + Export/Import lifecycle + Manage + Apply Now (Student→Client সহ referral track)
 // ═══════════════════════════════════════════════════════════════
 import { useState, useEffect, useRef, useMemo } from "react";
 import * as XLSX from "xlsx";
@@ -23,7 +23,6 @@ const BLANK_COURSE = {
   available:true, featured:false,
 };
 
-// ── Slug helpers (unique identifier for upsert) ──
 const slugify = (s) => (s||"").toString().toLowerCase().trim()
   .replace(/[^a-z0-9\s-]/g,"").replace(/\s+/g,"-").replace(/-+/g,"-").replace(/(^-|-$)/g,"");
 const makeCourseSlug = (raw, university, course) => {
@@ -31,7 +30,6 @@ const makeCourseSlug = (raw, university, course) => {
   return given ? slugify(given) : slugify(`${university}-${course}`);
 };
 
-// ── Time-ago (শুধু internal role দের জন্য দেখানো হবে) ──
 const timeAgo = (iso) => {
   if (!iso) return "—";
   const diffMs = Date.now() - new Date(iso).getTime();
@@ -47,7 +45,6 @@ const timeAgo = (iso) => {
   return `${Math.floor(months/12)} বছর আগে`;
 };
 
-// ── Download helper (Export JSON) ──
 const downloadJSON = (data, filename) => {
   const blob = new Blob([JSON.stringify(data, null, 2)], { type:"application/json" });
   const url = URL.createObjectURL(blob);
@@ -57,7 +54,6 @@ const downloadJSON = (data, filename) => {
   URL.revokeObjectURL(url);
 };
 
-// ── Excel column mapping ──
 const EXCEL_MAP = {
   university:["university","university name"], course:["course","course name","program"],
   country:["country","destination"], city:["city"], level:["level","program level"],
@@ -68,7 +64,6 @@ const EXCEL_MAP = {
 };
 const findVal = (row, keys) => { const k = Object.keys(row).find(k=>keys.includes(k.toLowerCase().trim())); return k?String(row[k]).trim():""; };
 
-// ── Normalize any imported object (JSON/AI/Excel) to our course shape ──
 const normalizeCourse = (s) => ({
   slug: (s.slug||"").trim(),
   university: s.university || "", country: s.country || "Other", city: s.city || "",
@@ -89,9 +84,7 @@ const normalizeCourse = (s) => ({
 export default function CourseFinder({ themeKey }) {
   const C = THEMES[themeKey];
   const inp = mkInp(C); const btn = mkBtn(C); const card = mkCard(C);
-  
   const { profile, isAdmin, isBranchManager, isStudent, isTeamMember, settings } = useAuth();
-  
   const canManage = isAdmin || isBranchManager;
   const showMeta = isAdmin || isBranchManager || isTeamMember;
 
@@ -314,6 +307,7 @@ export default function CourseFinder({ themeKey }) {
     <div>
       {toast && <div style={{ position:"fixed", top:70, right:16, zIndex:9999, background:toast.type==="err"?C.red:C.accent, color:"#fff", borderRadius:10, padding:"11px 18px", fontWeight:700, fontSize:13, maxWidth:300 }}>{toast.msg}</div>}
       {applyFor && <ApplyNowModal C={C} inp={inp} btn={btn} card={card} course={applyFor} team={team} branches={branches} profile={profile} isStudent={isStudent} onClose={()=>setApplyFor(null)} showToast={showToast}/>}
+
       <div style={{ borderBottom:`1px solid ${C.border}`, display:"flex", gap:2, marginBottom:16, overflowX:"auto" }}>
         <button style={TB(tab==="browse")} onClick={()=>setTab("browse")}>🎓 Browse ({filtered.length})</button>
         <button style={TB(tab==="ai",C.purple)} onClick={()=>setTab("ai")}>🤖 AI Search</button>
@@ -455,9 +449,7 @@ function CourseCard({ c, C, card, btn, canManage, showMeta, onToggle, onEdit, on
           <div style={{ fontSize:11, color:C.muted }}>🏛️ {c.university} · {c.country}{c.city?`, ${c.city}`:""}</div>
           <div style={{ fontWeight:800, fontSize:14, marginTop:2 }}>{c.course} {c.courseUrl && <a href={c.courseUrl} target="_blank" rel="noreferrer" style={{ fontSize:11, color:C.accent2 }}>🔗</a>}</div>
           <div style={{ display:"flex", gap:4, flexWrap:"wrap", marginTop:6 }}>
-            {c.quickFilters?.map(q=>
-              <span key={q} style={{ background:`${C.accent2}18`, color:C.accent2, fontSize:9, borderRadius:4, padding:"1px 6px" }}>{q}</span>
-            )}
+            {c.quickFilters?.map(q=><span key={q} style={{ background:`${C.accent2}18`, color:C.accent2, fontSize:9, borderRadius:4, padding:"1px 6px" }}>{q}</span>)}
           </div>
         </div>
         <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:6, minWidth:160 }}>
@@ -492,7 +484,6 @@ function CourseCard({ c, C, card, btn, canManage, showMeta, onToggle, onEdit, on
 function CourseForm({ C, inp, btn, initial, onSave, onCancel }) {
   const { settings } = useAuth();
   const [f, setF] = useState(initial);
-  
   const set = (k,v)=>setF(p=>({...p,[k]:v}));
   const setEt = (k,v)=>setF(p=>({...p,englishTests:{...p.englishTests,[k]:v}}));
   const toggleQF = (q)=>setF(p=>({...p, quickFilters:(p.quickFilters||[]).includes(q)?p.quickFilters.filter(x=>x!==q):[...(p.quickFilters||[]),q]}));
@@ -549,6 +540,8 @@ function ApplyNowModal({ C, inp, btn, card, course, team, branches, profile, isS
           appDocs: DEFAULT_APP_DOCS.map(d=>({ ...d, status:"pending" })),
           visaDocs: DEFAULT_VISA_DOCS.map(d=>({ ...d, status:"pending" })),
           applicationStage:0, visaStage:0, chat:[], notes:[], tasks:[],
+          referredByPartnerId: profile?.referredByPartnerId || null,
+          partnerConfirmed: profile?.referredByPartnerId ? false : null,
           fromCourseFinder:true, createdBy: profile?.name || "Course Finder",
         });
         showToast("🎉 Application শুরু হয়েছে — আপনার Dashboard এ দেখুন!");
