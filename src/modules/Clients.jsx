@@ -137,10 +137,17 @@ function ClientDetail({ themeKey, client, setOpen, team, branches, profile, canA
     setLocal(p=>({...p, assignedTeam:next}));
     await update(COLLECTIONS.clients, client.id, { assignedTeam: next });
   };
+  
   const changeCounselor = async (val) => {
     setLocal(p=>({...p, counselorId: val||null }));
     await update(COLLECTIONS.clients, client.id, { counselorId: val||null });
     showToast("✅ Primary Counselor আপডেট হয়েছে");
+  };
+
+  const changeBranch = async (val) => {
+    setLocal(p=>({...p, branchId: val||"" }));
+    await update(COLLECTIONS.clients, client.id, { branchId: val||"", branchSuggestedByPartner: false });
+    showToast("✅ Branch আপডেট হয়েছে (Admin কর্তৃক নিশ্চিত)");
   };
 
   const save = async (patch) => {
@@ -195,12 +202,24 @@ function ClientDetail({ themeKey, client, setOpen, team, branches, profile, canA
         <input value={local.university} onChange={e=>setLocal(p=>({...p,university:e.target.value}))} onBlur={e=>save({university:e.target.value})} placeholder="University নাম..." style={inp()} disabled={isStudent}/>
       </div>
 
+      {/* Primary Counselor (Admin) — student এর কাছে যিনি দেখাবে */}
       {isAdmin && (
         <div style={{ ...card({ padding:12, marginBottom:12 }) }}>
           <div style={{ fontSize:11, color:C.muted, marginBottom:3 }}>👤 প্রাথমিক Counselor (Student এর কাছে দেখাবে)</div>
           <select value={local.counselorId||""} onChange={e=>changeCounselor(e.target.value)} style={inp()}>
             <option value="">— Unassigned —</option>
             {team.map(t=><option key={t.id} value={t.id}>{t.name}</option>)}
+          </select>
+        </div>
+      )}
+
+      {/* Branch (Admin) — Partner suggest করতে পারে, Admin এর final confirm লাগবে */}
+      {isAdmin && (
+        <div style={{ ...card({ padding:12, marginBottom:12, border: !local.branchId ? `1px solid ${C.yellow}` : undefined }) }}>
+          <div style={{ fontSize:11, color:C.muted, marginBottom:3 }}>🏢 Branch {local.branchSuggestedByPartner && <span style={{ color:C.orange }}>(Partner suggest করেছেন — confirm করুন)</span>} {!local.branchId && <span style={{ color:C.yellow }}>⚠️ নির্ধারণ বাকি</span>}</div>
+          <select value={local.branchId||""} onChange={e=>changeBranch(e.target.value)} style={inp()}>
+            <option value="">— নির্বাচন করুন —</option>
+            {branches.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}
           </select>
         </div>
       )}
