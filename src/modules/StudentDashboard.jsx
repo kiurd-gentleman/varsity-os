@@ -190,7 +190,7 @@ export default function StudentDashboard({ themeKey, setActive }) {
               <button onClick={()=>setActive("clients")} style={btn(C.yellow,false,true)}>Upload করুন →</button>
             </div>
             <div style={{ display:"grid", gridTemplateColumns:"repeat(4,1fr)", gap:8 }}>
-              {"Pending",docCounts.pending,C.muted],["Uploaded",docCounts.uploaded,C.accent2],["Approved",docCounts.approved,C.green],["Rejected",docCounts.rejected,C.red.map(([l,v,col])=>(
+              {[["Pending",docCounts.pending,C.muted],["Uploaded",docCounts.uploaded,C.accent2],["Approved",docCounts.approved,C.green],["Rejected",docCounts.rejected,C.red]].map(([l,v,col])=>(
                 <div key={l} style={{ background:C.card2, borderRadius:8, padding:"8px 6px", textAlign:"center" }}>
                   <div style={{ fontSize:18, fontWeight:800, color:col }}>{v}</div>
                   <div style={{ fontSize:9, color:C.muted }}>{l}</div>
@@ -220,7 +220,7 @@ export default function StudentDashboard({ themeKey, setActive }) {
       </div>
 
       <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fit,minmax(120px,1fr))", gap:10 }}>
-        {"coursefinder","🔗","Course Finder",C.accent2],["scholarships","🎓","Scholarship",C.yellow],["appointments","📅","Appointment",C.purple],["chat","💬","Chat",C.accent.map(([key,icon,label,col])=>(
+        {[["coursefinder","🔗","Course Finder",C.accent2],["scholarships","🎓","Scholarship",C.yellow],["appointments","📅","Appointment",C.purple],["chat","💬","Chat",C.accent]].map(([key,icon,label,col])=>(
           <button key={key} onClick={()=>setActive(key)} style={{ ...card({ padding:16, textAlign:"center", cursor:"pointer", border:`1px solid ${col}33` }), color:C.text }}>
             <div style={{ fontSize:24, marginBottom:6 }}>{icon}</div>
             <div style={{ fontSize:12, fontWeight:700, color:col }}>{label}</div>
