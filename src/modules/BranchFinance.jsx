@@ -173,7 +173,7 @@ export default function BranchFinance({ themeKey }) {
                   </select>
                 </div>
                 <div><div style={{ fontSize:11, color:C.muted, marginBottom:3 }}>Category</div>
-                  <select value={exForm.category} onChange={e=>setEx("category",e.target.value)} style={inp()}>{EXPENSE_CATEGORIES.map(c=><option key={c}>{c}</option>)}</select>
+                  <select value={exForm.category} onChange={e=>setEx("category",e.target.value)} style={inp()}>{(settings?.expenseCategories||EXPENSE_CATEGORIES).map(c=><option key={c}>{c}</option>)}</select>
                 </div>
                 <div><div style={{ fontSize:11, color:C.muted, marginBottom:3 }}>Amount (BDT) *</div><input type="number" value={exForm.amount} onChange={e=>setEx("amount",e.target.value)} style={inp()}/></div>
                 <div><div style={{ fontSize:11, color:C.muted, marginBottom:3 }}>তারিখ</div><input type="date" value={exForm.date} onChange={e=>setEx("date",e.target.value)} style={inp()}/></div>
