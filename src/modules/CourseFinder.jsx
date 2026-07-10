@@ -88,7 +88,10 @@ const normalizeCourse = (s) => ({
 export default function CourseFinder({ themeKey }) {
   const C = THEMES[themeKey];
   const inp = mkInp(C); const btn = mkBtn(C); const card = mkCard(C);
-  const { profile, isAdmin, isBranchManager, isStudent, isTeamMember } = useAuth();
+  
+  // Patch 3.1: Added settings from useAuth
+  const { profile, isAdmin, isBranchManager, isStudent, isTeamMember, settings } = useAuth();
+  
   const canManage = isAdmin || isBranchManager;
   const showMeta = isAdmin || isBranchManager || isTeamMember; // student দেখবে না
 
@@ -323,7 +326,8 @@ export default function CourseFinder({ themeKey }) {
         <div>
           <div style={{ ...card({ padding:12, marginBottom:12, display:"flex", gap:8, flexWrap:"wrap" }) }}>
             <input value={search} onChange={e=>setSearch(e.target.value)} placeholder="🔍 University/Course..." style={inp({ flex:1, minWidth:140 })}/>
-            <select value={fCountry} onChange={e=>setFCountry(e.target.value)} style={inp({ width:120 })}><option>সব</option>{COUNTRIES.map(c=><option key={c}>{c}</option>)}</select>
+            {/* Patch 3.2: Replaced COUNTRIES with (settings?.countries||COUNTRIES) */}
+            <select value={fCountry} onChange={e=>setFCountry(e.target.value)} style={inp({ width:120 })}><option>সব</option>{(settings?.countries||COUNTRIES).map(c=><option key={c}>{c}</option>)}</select>
             <select value={fLevel} onChange={e=>setFLevel(e.target.value)} style={inp({ width:100 })}><option>সব</option>{LEVELS.map(l=><option key={l}>{l}</option>)}</select>
           </div>
           <div style={{ display:"flex", gap:6, flexWrap:"wrap", marginBottom:14 }}>
@@ -485,7 +489,10 @@ function CourseCard({ c, C, card, btn, canManage, showMeta, onToggle, onEdit, on
 }
 
 function CourseForm({ C, inp, btn, initial, onSave, onCancel }) {
+  // Patch 3.3: Added settings via useAuth inside CourseForm component
+  const { settings } = useAuth();
   const [f, setF] = useState(initial);
+  
   const set = (k,v)=>setF(p=>({...p,[k]:v}));
   const setEt = (k,v)=>setF(p=>({...p,englishTests:{...p.englishTests,[k]:v}}));
   const toggleQF = (q)=>setF(p=>({...p, quickFilters:(p.quickFilters||[]).includes(q)?p.quickFilters.filter(x=>x!==q):[...(p.quickFilters||[]),q]}));
@@ -495,7 +502,8 @@ function CourseForm({ C, inp, btn, initial, onSave, onCancel }) {
       <div style={{ fontWeight:700, marginBottom:12 }}>{initial?.university?"✏️ Edit":"+ নতুন"} Course</div>
       <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fit,minmax(140px,1fr))", gap:10, marginBottom:10 }}>
         <div><div style={{ fontSize:11, color:C.muted, marginBottom:3 }}>University *</div><input value={f.university} onChange={e=>set("university",e.target.value)} style={inp()}/></div>
-        <div><div style={{ fontSize:11, color:C.muted, marginBottom:3 }}>Country</div><select value={f.country} onChange={e=>set("country",e.target.value)} style={inp()}>{COUNTRIES.map(c=><option key={c}>{c}</option>)}</select></div>
+        {/* Patch 3.3: Replaced COUNTRIES with (settings?.countries||COUNTRIES) in Form Dropdown */}
+        <div><div style={{ fontSize:11, color:C.muted, marginBottom:3 }}>Country</div><select value={f.country} onChange={e=>set("country",e.target.value)} style={inp()}>{(settings?.countries||COUNTRIES).map(c=><option key={c}>{c}</option>)}</select></div>
         <div style={{ gridColumn:"1/-1" }}><div style={{ fontSize:11, color:C.muted, marginBottom:3 }}>Course নাম *</div><input value={f.course} onChange={e=>set("course",e.target.value)} style={inp()}/></div>
         <div style={{ gridColumn:"1/-1" }}>
           <div style={{ fontSize:11, color:C.muted, marginBottom:3 }}>Slug (ঐচ্ছিক — খালি রাখলে auto তৈরি হবে)</div>
@@ -535,7 +543,6 @@ function ApplyNowModal({ C, inp, btn, card, course, team, branches, profile, isS
     setSaving(true);
     try {
       if (isStudent) {
-        // Student নিজে apply করলে — সরাসরি Client তৈরি হবে, সাথে সাথে Dashboard এ দেখা যাবে
         await add(COLLECTIONS.clients, {
           name: name.trim(), phone: phone.trim(), email: email.trim() || profile?.email,
           country: course.country, course: course.course, university: course.university,
