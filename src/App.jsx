@@ -22,9 +22,6 @@ import Chat from "./modules/Chat";
 import Settings from "./modules/Settings";
 import Aggregators from "./modules/Aggregators";
 
-// ── Attribution Capture (first-touch — একবার set হলে session এ বদলাবে না) ──
-// ?ref=<partnerId> → Smart Partner referral
-// ?branch=<branchId> → Marketing/UTM link দিয়ে নির্দিষ্ট branch এর campaign থেকে এসেছে
 if (typeof window !== "undefined") {
   try {
     const params = new URLSearchParams(window.location.search);
