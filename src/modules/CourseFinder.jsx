@@ -536,7 +536,7 @@ function ApplyNowModal({ C, inp, btn, card, course, team, branches, profile, isS
         await add(COLLECTIONS.clients, {
           name: name.trim(), phone: phone.trim(), email: email.trim() || profile?.email,
           country: course.country, course: course.course, university: course.university,
-          counselorId: counselorId || null, branchId: branches[0]?.id || "",
+          counselorId: counselorId || null, branchId: "", // Admin/Counselor পরে নির্দিষ্ট করে দেবে, ভুল branch এ silently না বসিয়ে
           appDocs: DEFAULT_APP_DOCS.map(d=>({ ...d, status:"pending" })),
           visaDocs: DEFAULT_VISA_DOCS.map(d=>({ ...d, status:"pending" })),
           applicationStage:0, visaStage:0, chat:[], notes:[], tasks:[],
@@ -550,7 +550,7 @@ function ApplyNowModal({ C, inp, btn, card, course, team, branches, profile, isS
           name: name.trim(), phone: phone.trim(), email: email.trim(),
           country: course.country, course: course.course,
           source:"Course Finder", priority:"High", status:"New",
-          counselorId: counselorId || null, branchId: branches[0]?.id || "",
+          counselorId: counselorId || null, branchId: "", // Admin/Counselor পরে নির্দিষ্ট করে দেবে, ভুল branch এ silently না বসিয়ে
           notes:[{ text:`Applied for ${course.course} at ${course.university}. Tuition: ${course.tuitionFee||"—"}, Scholarship: ${course.scholarshipAmount||"—"}, Commission: ${course.commission||"—"}`, by:"System", at:nowISO() }],
           chat:[], tasks:[], createdBy: profile?.name || "Course Finder",
         });
