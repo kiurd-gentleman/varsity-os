@@ -8,6 +8,7 @@ import { useAuth } from "../contexts/AuthContext";
 import { THEMES, mkInp, mkBtn, mkCard } from "../lib/theme";
 import { getAll, add, update, archive, logActivity } from "../lib/firestore-helpers";
 import { COLLECTIONS, COUNTRIES, DEFAULT_APP_DOCS, DEFAULT_VISA_DOCS, uid, nowISO, fmtDate } from "../lib/datamodel";
+
 const QUICK_FILTERS = ["Scholarship Available","Russell Group (UK)","Co-op & Internships","High Job Demand","Low Tuition Deposit","No Interview Required","STEM Programs","Affordable"];
 const LEVELS = ["UG","PG","PhD","Diploma","Certificate"];
 
@@ -89,11 +90,10 @@ export default function CourseFinder({ themeKey }) {
   const C = THEMES[themeKey];
   const inp = mkInp(C); const btn = mkBtn(C); const card = mkCard(C);
   
-  // Patch 3.1: Added settings from useAuth
   const { profile, isAdmin, isBranchManager, isStudent, isTeamMember, settings } = useAuth();
   
   const canManage = isAdmin || isBranchManager;
-  const showMeta = isAdmin || isBranchManager || isTeamMember; // student দেখবে না
+  const showMeta = isAdmin || isBranchManager || isTeamMember;
 
   const [loading, setLoading] = useState(true);
   const [courses, setCourses] = useState([]);
@@ -326,12 +326,11 @@ export default function CourseFinder({ themeKey }) {
         <div>
           <div style={{ ...card({ padding:12, marginBottom:12, display:"flex", gap:8, flexWrap:"wrap" }) }}>
             <input value={search} onChange={e=>setSearch(e.target.value)} placeholder="🔍 University/Course..." style={inp({ flex:1, minWidth:140 })}/>
-            {/* Patch 3.2: Replaced COUNTRIES with (settings?.countries||COUNTRIES) */}
             <select value={fCountry} onChange={e=>setFCountry(e.target.value)} style={inp({ width:120 })}><option>সব</option>{(settings?.countries||COUNTRIES).map(c=><option key={c}>{c}</option>)}</select>
-            <select value={fLevel} onChange={e=>setFLevel(e.target.value)} style={inp({ width:100 })}><option>সব</option>{LEVELS.map(l=><option key={l}>{l}</option>)}</select>
+            <select value={fLevel} onChange={e=>setFLevel(e.target.value)} style={inp({ width:100 })}><option>সব</option>{(settings?.courseLevels||LEVELS).map(l=><option key={l}>{l}</option>)}</select>
           </div>
           <div style={{ display:"flex", gap:6, flexWrap:"wrap", marginBottom:14 }}>
-            {QUICK_FILTERS.map(qf=>(
+            {(settings?.courseQuickFilters||QUICK_FILTERS).map(qf=>(
               <button key={qf} onClick={()=>setFQuick(p=>p.includes(qf)?p.filter(x=>x!==qf):[...p,qf])}
                 style={{ padding:"4px 10px", borderRadius:20, border:`1px solid ${fQuick.includes(qf)?C.accent2:C.border}`, background:fQuick.includes(qf)?C.accent2:"transparent", color:fQuick.includes(qf)?"#fff":C.muted, fontSize:10, cursor:"pointer", fontFamily:"inherit" }}>{qf}</button>
             ))}
@@ -456,7 +455,9 @@ function CourseCard({ c, C, card, btn, canManage, showMeta, onToggle, onEdit, on
           <div style={{ fontSize:11, color:C.muted }}>🏛️ {c.university} · {c.country}{c.city?`, ${c.city}`:""}</div>
           <div style={{ fontWeight:800, fontSize:14, marginTop:2 }}>{c.course} {c.courseUrl && <a href={c.courseUrl} target="_blank" rel="noreferrer" style={{ fontSize:11, color:C.accent2 }}>🔗</a>}</div>
           <div style={{ display:"flex", gap:4, flexWrap:"wrap", marginTop:6 }}>
-            {c.quickFilters?.map(q=><span key={q} style={{ background:`${C.accent2}18`, color:C.accent2, fontSize:9, borderRadius:4, padding:"1px 6px" }}>{q}</span>)}
+            {c.quickFilters?.map(q=>
+              <span key={q} style={{ background:`${C.accent2}18`, color:C.accent2, fontSize:9, borderRadius:4, padding:"1px 6px" }}>{q}</span>
+            )}
           </div>
         </div>
         <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:6, minWidth:160 }}>
@@ -489,7 +490,6 @@ function CourseCard({ c, C, card, btn, canManage, showMeta, onToggle, onEdit, on
 }
 
 function CourseForm({ C, inp, btn, initial, onSave, onCancel }) {
-  // Patch 3.3: Added settings via useAuth inside CourseForm component
   const { settings } = useAuth();
   const [f, setF] = useState(initial);
   
@@ -502,14 +502,13 @@ function CourseForm({ C, inp, btn, initial, onSave, onCancel }) {
       <div style={{ fontWeight:700, marginBottom:12 }}>{initial?.university?"✏️ Edit":"+ নতুন"} Course</div>
       <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fit,minmax(140px,1fr))", gap:10, marginBottom:10 }}>
         <div><div style={{ fontSize:11, color:C.muted, marginBottom:3 }}>University *</div><input value={f.university} onChange={e=>set("university",e.target.value)} style={inp()}/></div>
-        {/* Patch 3.3: Replaced COUNTRIES with (settings?.countries||COUNTRIES) in Form Dropdown */}
         <div><div style={{ fontSize:11, color:C.muted, marginBottom:3 }}>Country</div><select value={f.country} onChange={e=>set("country",e.target.value)} style={inp()}>{(settings?.countries||COUNTRIES).map(c=><option key={c}>{c}</option>)}</select></div>
         <div style={{ gridColumn:"1/-1" }}><div style={{ fontSize:11, color:C.muted, marginBottom:3 }}>Course নাম *</div><input value={f.course} onChange={e=>set("course",e.target.value)} style={inp()}/></div>
         <div style={{ gridColumn:"1/-1" }}>
           <div style={{ fontSize:11, color:C.muted, marginBottom:3 }}>Slug (ঐচ্ছিক — খালি রাখলে auto তৈরি হবে)</div>
           <input value={f.slug||""} onChange={e=>set("slug",e.target.value)} placeholder="manchester-msc-data-science" style={inp()}/>
         </div>
-        <div><div style={{ fontSize:11, color:C.muted, marginBottom:3 }}>Level</div><select value={f.level} onChange={e=>set("level",e.target.value)} style={inp()}>{LEVELS.map(l=><option key={l}>{l}</option>)}</select></div>
+        <div><div style={{ fontSize:11, color:C.muted, marginBottom:3 }}>Level</div><select value={f.level} onChange={e=>set("level",e.target.value)} style={inp()}>{(settings?.courseLevels||LEVELS).map(l=><option key={l}>{l}</option>)}</select></div>
         <div><div style={{ fontSize:11, color:C.muted, marginBottom:3 }}>Duration</div><input value={f.duration} onChange={e=>set("duration",e.target.value)} placeholder="12 Months" style={inp()}/></div>
         <div><div style={{ fontSize:11, color:C.muted, marginBottom:3 }}>App Fee</div><input value={f.appFee} onChange={e=>set("appFee",e.target.value)} style={inp()}/></div>
         <div><div style={{ fontSize:11, color:C.muted, marginBottom:3 }}>Tuition Fee</div><input value={f.tuitionFee} onChange={e=>set("tuitionFee",e.target.value)} style={inp()}/></div>
@@ -526,7 +525,7 @@ function CourseForm({ C, inp, btn, initial, onSave, onCancel }) {
       <div style={{ marginBottom:10 }}><div style={{ fontSize:11, color:C.muted, marginBottom:3 }}>Remarks</div><textarea value={f.remarks} onChange={e=>set("remarks",e.target.value)} rows={2} style={inp({ resize:"vertical" })}/></div>
       <div style={{ marginBottom:12 }}>
         <div style={{ fontSize:11, color:C.muted, marginBottom:6 }}>Quick Filters</div>
-        <div style={{ display:"flex", gap:6, flexWrap:"wrap" }}>{QUICK_FILTERS.map(q=><button key={q} onClick={()=>toggleQF(q)} style={{ padding:"3px 9px", borderRadius:6, border:"none", cursor:"pointer", fontFamily:"inherit", fontSize:10, fontWeight:600, background:(f.quickFilters||[]).includes(q)?C.accent2:`${C.accent2}18`, color:(f.quickFilters||[]).includes(q)?"#fff":C.accent2 }}>{q}</button>)}</div>
+        <div style={{ display:"flex", gap:6, flexWrap:"wrap" }}>{(settings?.courseQuickFilters||QUICK_FILTERS).map(q=><button key={q} onClick={()=>toggleQF(q)} style={{ padding:"3px 9px", borderRadius:6, border:"none", cursor:"pointer", fontFamily:"inherit", fontSize:10, fontWeight:600, background:(f.quickFilters||[]).includes(q)?C.accent2:`${C.accent2}18`, color:(f.quickFilters||[]).includes(q)?"#fff":C.accent2 }}>{q}</button>)}</div>
       </div>
       <label style={{ display:"flex", gap:6, alignItems:"center", cursor:"pointer", fontSize:13, marginBottom:12 }}><input type="checkbox" checked={f.featured} onChange={e=>set("featured",e.target.checked)}/> ⭐ Featured</label>
       <div style={{ display:"flex", gap:8 }}><button onClick={()=>onSave(f)} style={btn(C.accent,true)}>✅ Save</button><button onClick={onCancel} style={btn(C.muted)}>বাতিল</button></div>
