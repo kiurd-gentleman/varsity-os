@@ -49,7 +49,7 @@ export const DEFAULT_PERMISSIONS = {
     scholarships:true, marketing:false, coursefinder:true, appointments:false,
     payments:false, accounts:false, chat:true, blog:false, settings:false,
     seeAllBranches:false, manageSalary:false, manageCommission:false,
-    approveDocuments:false, manageRoles:false, viewAgreements:false,
+    approveDocuments:false, manageRoles:false, viewAgreements:false, seeReferralStatus:true,
   },
   aggregator: {
     dashboard:true, leads:false, clients:true, tasks:false, team:false, branches:false,
