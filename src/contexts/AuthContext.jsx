@@ -66,8 +66,6 @@ export function AuthProvider({ children }) {
     const role = profile?.role || "student";
     const base = DEFAULT_PERMISSIONS[role] || DEFAULT_PERMISSIONS.student;
     const fromSettings = settings?.permissions?.[role];
-    // 🔧 জরুরি fix: পুরনো Firestore snapshot নতুন কোডের সাথে merge করা — যাতে ভবিষ্যতে নতুন
-    // permission key (যেমন manageAggregators) স্বয়ংক্রিয়ভাবে যোগ হয়, পুরনো custom override ও ঠিক থাকে
     return fromSettings ? { ...base, ...fromSettings } : base;
   })();
 
