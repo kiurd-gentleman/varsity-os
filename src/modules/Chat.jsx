@@ -11,7 +11,7 @@ const isOnline = (p) => p?.lastSeen && (Date.now() - new Date(p.lastSeen).getTim
 export default function Chat({ themeKey }) {
   const C = THEMES[themeKey];
   const inp = mkInp(C); const btn = mkBtn(C); const card = mkCard(C);
-  const { profile, isAdmin, isBranchManager, isTeamMember, isStudent } = useAuth();
+  const { profile, isAdmin, isBranchManager, isTeamMember, isStudent, isPartner } = useAuth();
 
   const [loading, setLoading] = useState(true);
   const [contacts, setContacts] = useState([]);
@@ -30,10 +30,20 @@ export default function Chat({ themeKey }) {
         const myClient = cl.find(c => c.email===profile?.email && !c.archived);
         if (myClient?.counselorId) {
           const c = pf.find(p=>p.id===myClient.counselorId);
-          if (c) list = [{ ...c, subtitle:"আপনার Counselor" }];
+          if (c) list.push({ ...c, subtitle:"আপনার Counselor" });
         }
+        if (myClient?.referredByPartnerId && myClient?.partnerConfirmed===true) {
+          const p = pf.find(x=>x.id===myClient.referredByPartnerId);
+          if (p) list.push({ ...p, subtitle:"আপনার Partner" });
+        }
+      } else if (isPartner) {
+        const myReferred = cl.filter(c=>c.referredByPartnerId===profile?.id && c.partnerConfirmed===true && !c.archived);
+        list = myReferred.map(c => {
+          const sp = pf.find(p => p.email === c.email);
+          return sp ? { ...sp, subtitle:`Referred Student — ${c.name}` } : null;
+        }).filter(Boolean);
       } else {
-        const colleagues = pf.filter(p => p.id!==profile?.id && p.role!=="student");
+        const colleagues = pf.filter(p => p.id!==profile?.id && p.role!=="student" && (isAdmin || (p.role!=="partner" && p.role!=="aggregator")));
         list = colleagues.map(p=>({ ...p, subtitle: p.position||p.role }));
         if (isTeamMember) {
           const myStudents = cl.filter(c=>c.counselorId===profile?.id && !c.archived);
@@ -47,7 +57,7 @@ export default function Chat({ themeKey }) {
       setContacts(list);
       setLoading(false);
     })();
-  }, [profile, isStudent, isTeamMember]);
+  }, [profile, isStudent, isTeamMember, isPartner]);
 
   useEffect(() => {
     if (!selected || !profile?.id) return;
