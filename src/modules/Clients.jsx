@@ -216,11 +216,18 @@ function ClientDetail({ themeKey, client, setOpen, team, branches, profile, canA
       {/* Branch (Admin) — Partner suggest করতে পারে, Admin এর final confirm লাগবে */}
       {isAdmin && (
         <div style={{ ...card({ padding:12, marginBottom:12, border: !local.branchId ? `1px solid ${C.yellow}` : undefined }) }}>
-          <div style={{ fontSize:11, color:C.muted, marginBottom:3 }}>🏢 Branch {local.branchSuggestedByPartner && <span style={{ color:C.orange }}>(Partner suggest করেছেন — confirm করুন)</span>} {!local.branchId && <span style={{ color:C.yellow }}>⚠️ নির্ধারণ বাকি</span>}</div>
+          <div style={{ fontSize:11, color:C.muted, marginBottom:3 }}>
+            🏢 Branch {local.branchSuggestedByPartner && <span style={{ color:C.orange }}>(Partner suggest করেছেন — confirm করুন)</span>} {!local.branchId && <span style={{ color:C.yellow }}>⚠️ নির্ধারণ বাকি</span>}
+          </div>
           <select value={local.branchId||""} onChange={e=>changeBranch(e.target.value)} style={inp()}>
             <option value="">— নির্বাচন করুন —</option>
             {branches.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}
           </select>
+          {local.branchSource && (
+            <div style={{ fontSize:10, color:C.muted, marginTop:5 }}>
+              📋 উৎস: {local.branchSource==="utm"?"🎯 UTM Campaign Link":local.branchSource==="geo-suggested"?"📍 Location-based (suggested)":local.branchSource==="manual"?"✋ Student নিজে নির্বাচন করেছেন":local.branchSource}
+            </div>
+          )}
         </div>
       )}
 
