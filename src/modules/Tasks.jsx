@@ -85,6 +85,15 @@ export default function Tasks({ themeKey }) {
   const selectLink = (item) => { setLinkedItem(item); setLinkQuery(""); };
   const clearLink = () => setLinkedItem(null);
 
+  // ── Escalate-to: single-select search (native <select> এর বদলে — dark theme এ ঠিক দেখাবে, ৩০০+ জনেও স্কেল করবে) ──
+  const [escalateQuery, setEscalateQuery] = useState("");
+  const escalateResults = useMemo(() => {
+    const q = escalateQuery.trim().toLowerCase();
+    if (q.length < 1) return [];
+    return assignableTeam.filter(t=>t.name.toLowerCase().includes(q)).slice(0,6);
+  }, [escalateQuery, assignableTeam]);
+  const selectedEscalate = assignableTeam.find(t=>t.id===form.reminderTo);
+
   const [assigneeQuery, setAssigneeQuery] = useState("");
   const [assigneeRoleFilter, setAssigneeRoleFilter] = useState("all");
   const assigneeResults = useMemo(() => {
@@ -241,11 +250,33 @@ export default function Tasks({ themeKey }) {
           <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fit,minmax(150px,1fr))", gap:10, marginBottom:12 }}>
             <div><div style={{ fontSize:11, color:C.muted, marginBottom:3 }}>সময়সীমা</div><input type="datetime-local" value={form.dueAt} onChange={e=>setF("dueAt",e.target.value)} style={inp()}/></div>
             <div><div style={{ fontSize:11, color:C.muted, marginBottom:3 }}>অগ্রাধিকার</div><select value={form.priority} onChange={e=>setF("priority",e.target.value)} style={inp()}>{PRIORITY_LEVELS.map(p=><option key={p} value={p}>{PRIORITY_INFO[p].label}</option>)}</select></div>
-            <div><div style={{ fontSize:11, color:C.muted, marginBottom:3 }}>🔺 Escalate to (overdue হলে যাকে জানানো হবে)</div>
-              <select value={form.reminderTo} onChange={e=>setF("reminderTo",e.target.value)} style={inp()}>
-                <option value="">— কেউ না —</option>
-                {assignableTeam.map(t=><option key={t.id} value={t.id}>{t.name} — {ROLES[t.role]?.label}</option>)}
-              </select>
+            <div><div style={{ fontSize:11, color:C.muted, marginBottom:3 }}>🔺 Escalate to (overdue হলে যাকে জানানো হবে, ঐচ্ছিক)</div>
+              {selectedEscalate ? (
+                <div style={{ display:"flex", alignItems:"center", gap:8, background:C.card2, borderRadius:8, padding:"8px 12px" }}>
+                  <span style={{ width:8, height:8, borderRadius:"50%", background:ROLES[selectedEscalate.role]?.color||C.muted, flexShrink:0 }}/>
+                  <span style={{ flex:1, fontSize:13, fontWeight:600 }}>{selectedEscalate.name}</span>
+                  <span style={{ fontSize:10, color:ROLES[selectedEscalate.role]?.color||C.muted, fontWeight:600 }}>{ROLES[selectedEscalate.role]?.label}</span>
+                  <button onClick={()=>{ setF("reminderTo",""); setEscalateQuery(""); }} style={{ background:C.red, color:"#fff", border:"none", borderRadius:"50%", width:18, height:18, fontSize:10, cursor:"pointer" }}>✕</button>
+                </div>
+              ) : (
+                <div style={{ position:"relative" }}>
+                  <input value={escalateQuery} onChange={e=>setEscalateQuery(e.target.value)} placeholder="নাম লিখে খুঁজুন (ঐচ্ছিক)..." style={inp()}/>
+                  {escalateResults.length>0 && (
+                    <div style={{ position:"absolute", top:"100%", left:0, right:0, background:C.card, border:`1px solid ${C.border}`, borderRadius:8, marginTop:4, zIndex:50, maxHeight:200, overflowY:"auto", boxShadow:"0 4px 12px rgba(0,0,0,0.3)" }}>
+                      {escalateResults.map(t=>{
+                        const rInfo = ROLES[t.role]||{ label:t.role, color:C.muted };
+                        return (
+                          <div key={t.id} onClick={()=>{ setF("reminderTo",t.id); setEscalateQuery(""); }} style={{ display:"flex", alignItems:"center", gap:8, padding:"9px 12px", cursor:"pointer", borderBottom:`1px solid ${C.border}` }}>
+                            <span style={{ width:8, height:8, borderRadius:"50%", background:rInfo.color, flexShrink:0 }}/>
+                            <span style={{ fontSize:13, flex:1 }}>{t.name}</span>
+                            <span style={{ fontSize:10, color:rInfo.color, fontWeight:600 }}>{rInfo.label}</span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
           </div>
           <div style={{ display:"flex", gap:8 }}>
