@@ -11,12 +11,13 @@ import {
   uid, nowISO, fmtDate, fmtDateTime,
 } from "../lib/datamodel";
 
-const SOURCES = ["Facebook","Walk-in","Referral","Website","WhatsApp","Agent","Coaching Partner","Other"];
+const SOURCES_FALLBACK = ["Facebook","Walk-in","Referral","Website","WhatsApp","Agent","Coaching Partner","Other"];
 
 export default function Leads({ themeKey }) {
   const C = THEMES[themeKey];
   const inp = mkInp(C); const btn = mkBtn(C); const card = mkCard(C);
-  const { profile, isAdmin, isBranchManager, isTeamMember } = useAuth();
+  const { profile, isAdmin, isBranchManager, isTeamMember, settings } = useAuth();
+  const SOURCES = settings?.leadSources || SOURCES_FALLBACK;
 
   const [loading, setLoading] = useState(true);
   const [leads, setLeads] = useState([]);
