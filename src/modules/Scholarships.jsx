@@ -387,14 +387,14 @@ export default function Scholarships({ themeKey }) {
           <div style={{ marginBottom:10 }}>
             <div style={{ fontSize:11, color:C.muted, marginBottom:6 }}>Level (একাধিক নির্বাচন করা যাবে)</div>
             <div style={{ display:"flex", gap:6, flexWrap:"wrap" }}>
-              {LEVELS.map(l=><button key={l} onClick={()=>toggleLevel(l)} style={{ padding:"4px 11px", borderRadius:6, border:"none", cursor:"pointer", fontFamily:"inherit", fontSize:11, fontWeight:600, background:form.levels.includes(l)?C.accent2:`${C.accent2}18`, color:form.levels.includes(l)?"#fff":C.accent2 }}>{l}</button>)}
+              {(settings?.scholarshipLevels||LEVELS).map(l=><button key={l} onClick={()=>toggleLevel(l)} style={{ padding:"4px 11px", borderRadius:6, border:"none", cursor:"pointer", fontFamily:"inherit", fontSize:11, fontWeight:600, background:form.levels.includes(l)?C.accent2:`${C.accent2}18`, color:form.levels.includes(l)?"#fff":C.accent2 }}>{l}</button>)}
             </div>
           </div>
 
           <div style={{ marginBottom:10 }}>
             <div style={{ fontSize:11, color:C.muted, marginBottom:6 }}>Tags</div>
             <div style={{ display:"flex", gap:6, flexWrap:"wrap" }}>
-              {TAGS.map(t=><button key={t} onClick={()=>toggleTag(t)} style={{ padding:"3px 10px", borderRadius:6, border:"none", cursor:"pointer", fontFamily:"inherit", fontSize:11, fontWeight:600, background:form.tags.includes(t)?C.accent2:`${C.accent2}18`, color:form.tags.includes(t)?"#fff":C.accent2 }}>{t}</button>)}
+              {(settings?.scholarshipTags||TAGS).map(t=><button key={t} onClick={()=>toggleTag(t)} style={{ padding:"3px 10px", borderRadius:6, border:"none", cursor:"pointer", fontFamily:"inherit", fontSize:11, fontWeight:600, background:form.tags.includes(t)?C.accent2:`${C.accent2}18`, color:form.tags.includes(t)?"#fff":C.accent2 }}>{t}</button>)}
             </div>
           </div>
           <label style={{ display:"flex", gap:6, alignItems:"center", cursor:"pointer", fontSize:13, marginBottom:12 }}><input type="checkbox" checked={form.featured} onChange={e=>setF("featured",e.checked)}/> ⭐ Featured</label>
