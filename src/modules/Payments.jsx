@@ -52,7 +52,7 @@ const generateInvoicePDF = (p) => {
 export default function Payments({ themeKey }) {
   const C = THEMES[themeKey];
   const inp = mkInp(C); const btn = mkBtn(C); const card = mkCard(C);
-  const { profile, isAdmin, isBranchManager, isTeamMember, isStudent } = useAuth();
+  const { profile, isAdmin, isBranchManager, isTeamMember, isStudent, settings } = useAuth();
   const canManage = isAdmin || isBranchManager || isTeamMember;
 
   const [loading, setLoading] = useState(true);
@@ -160,10 +160,10 @@ export default function Payments({ themeKey }) {
             <div><div style={{ fontSize:11, color:C.muted, marginBottom:3 }}>নাম *</div><input value={form.studentName} onChange={e=>setF("studentName",e.target.value)} disabled={isStudent} style={inp()}/></div>
             <div><div style={{ fontSize:11, color:C.muted, marginBottom:3 }}>ফোন</div><input value={form.phone} onChange={e=>setF("phone",e.target.value)} style={inp()}/></div>
             <div><div style={{ fontSize:11, color:C.muted, marginBottom:3 }}>ইমেইল</div><input value={form.email} onChange={e=>setF("email",e.target.value)} disabled={isStudent} style={inp()}/></div>
-            <div><div style={{ fontSize:11, color:C.muted, marginBottom:3 }}>উদ্দেশ্য</div><select value={form.purpose} onChange={e=>setF("purpose",e.target.value)} style={inp()}>{PAYMENT_PURPOSES.map(p=><option key={p}>{p}</option>)}</select></div>
+            <div><div style={{ fontSize:11, color:C.muted, marginBottom:3 }}>উদ্দেশ্য</div><select value={form.purpose} onChange={e=>setF("purpose",e.target.value)} style={inp()}>{(settings?.paymentPurposes||PAYMENT_PURPOSES).map(p=><option key={p}>{p}</option>)}</select></div>
             <div><div style={{ fontSize:11, color:C.muted, marginBottom:3 }}>Amount (BDT) *</div><input type="number" value={form.amount} onChange={e=>setF("amount",e.target.value)} style={inp()}/></div>
             <div><div style={{ fontSize:11, color:C.muted, marginBottom:3 }}>Method</div>
-              <select value={form.method} onChange={e=>setF("method",e.target.value)} style={inp()}>{PAYMENT_METHODS.map(m=><option key={m}>{m}</option>)}</select>
+              <select value={form.method} onChange={e=>setF("method",e.target.value)} style={inp()}>{(settings?.paymentMethods||PAYMENT_METHODS).map(m=><option key={m}>{m}</option>)}</select>
             </div>
             {form.method!=="SSLCommerz" && form.method!=="Cash" && (
               <div><div style={{ fontSize:11, color:C.muted, marginBottom:3 }}>Reference/Transaction ID</div><input value={form.reference} onChange={e=>setF("reference",e.target.value)} placeholder="bKash TrxID ইত্যাদি" style={inp()}/></div>
