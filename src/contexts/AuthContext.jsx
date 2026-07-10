@@ -1,6 +1,4 @@
 // VarsityOS · Auth Context
-// পুরো app কে জানায়: কে login করেছে, role কী, permission কী।
-// ═══════════════════════════════════════════════════════════════
 import { createContext, useContext, useState, useEffect } from "react";
 import { auth } from "../lib/firebase";
 import { signInWithEmailAndPassword, signOut, onAuthStateChanged, GoogleAuthProvider, signInWithPopup } from "firebase/auth";
@@ -29,11 +27,12 @@ export function AuthProvider({ children }) {
         const profiles = await getAll(COLLECTIONS.profiles);
         let p = profiles.find(x => (x.email || "").toLowerCase() === (fbUser.email || "").toLowerCase());
         if (!p) {
-          // নতুন self-service user (Google/email signup) — Firestore এ স্থায়ীভাবে profile তৈরি, real UID দিয়ে
+          let referredByPartnerId = null;
+          try { referredByPartnerId = sessionStorage.getItem("vos_ref_partner") || null; } catch {}
           const newProfile = {
             name: fbUser.displayName || fbUser.email, email: fbUser.email,
             phone: fbUser.phoneNumber || "", role: "student", branch: "",
-            active: true, archived: false,
+            active: true, archived: false, referredByPartnerId,
           };
           await set(COLLECTIONS.profiles, fbUser.uid, newProfile);
           p = { id: fbUser.uid, ...newProfile };
@@ -55,9 +54,9 @@ export function AuthProvider({ children }) {
 
   const loginWithGoogle = async () => {
     const provider = new GoogleAuthProvider();
-    await signInWithPopup(provider);
+    await signInWithPopup(auth, provider);
   };
-  
+
   const logout = async () => {
     await signOut(auth);
     setProfile(null);
