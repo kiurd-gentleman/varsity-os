@@ -13,6 +13,7 @@ const buildURL = (l) => {
   if (l.utm_medium) p.set("utm_medium", l.utm_medium);
   if (l.utm_campaign) p.set("utm_campaign", l.utm_campaign);
   if (l.utm_content) p.set("utm_content", l.utm_content);
+  if (l.branchId) p.set("branch", l.branchId); // এই campaign কোন branch এর — auto attribution এর জন্য
   return `${l.base_url}?${p}`;
 };
 
@@ -33,14 +34,16 @@ export default function Marketing({ themeKey }) {
   const [showBF, setShowBF] = useState(false);
   const [showLF, setShowLF] = useState(false);
   const BF_BLANK = { title:"", body:"", cta_label:"", cta_url:"", color:"#0080FF", active:true, starts_at:"", ends_at:"" };
-  const LF_BLANK = { label:"", base_url:"https://studentcouncil.com/", utm_source:"facebook", utm_medium:"paid_social", utm_campaign:"", utm_content:"" };
+  const LF_BLANK = { label:"", base_url:"https://studentcouncil.com/", utm_source:"facebook", utm_medium:"paid_social", utm_campaign:"", utm_content:"", branchId:"" };
   const [bf, setBF] = useState(BF_BLANK);
   const [lf, setLF] = useState(LF_BLANK);
+  const [branches, setBranches] = useState([]);
 
   const reload = async () => {
-    const [bn, ln] = await Promise.all([ getAll(COLLECTIONS.banners), getAll(COLLECTIONS.utmLinks) ]);
+    const [bn, ln, br] = await Promise.all([ getAll(COLLECTIONS.banners), getAll(COLLECTIONS.utmLinks), getAll(COLLECTIONS.branches) ]);
     setBanners(bn.filter(b=>!b.archived));
     setLinks(ln.filter(l=>!l.archived));
+    setBranches(br.filter(b=>!b.archived));
     setLoading(false);
   };
   useEffect(()=>{ reload(); }, []);
@@ -145,6 +148,13 @@ export default function Marketing({ themeKey }) {
                 <div><div style={{ fontSize:11, color:C.muted, marginBottom:3 }}>utm_medium</div><select value={lf.utm_medium} onChange={e=>setLF(p=>({...p,utm_medium:e.target.value}))} style={inp()}>{["paid_social","cpc","email","referral","organic"].map(s=><option key={s}>{s}</option>)}</select></div>
                 <div><div style={{ fontSize:11, color:C.muted, marginBottom:3 }}>utm_campaign</div><input value={lf.utm_campaign} onChange={e=>setLF(p=>({...p,utm_campaign:e.target.value}))} placeholder="uk-sept-2026" style={inp()}/></div>
                 <div><div style={{ fontSize:11, color:C.muted, marginBottom:3 }}>utm_content</div><input value={lf.utm_content} onChange={e=>setLF(p=>({...p,utm_content:e.target.value}))} placeholder="lead_form" style={inp()}/></div>
+                <div style={{ gridColumn:"1/-1" }}>
+                  <div style={{ fontSize:11, color:C.muted, marginBottom:3 }}>🏢 Branch (এই campaign কোন branch এর — auto attribution)</div>
+                  <select value={lf.branchId} onChange={e=>setLF(p=>({...p,branchId:e.target.value}))} style={inp()}>
+                    <option value="">— নির্বাচন করুন —</option>
+                    {branches.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}
+                  </select>
+                </div>
               </div>
               <div style={{ background:C.card2, borderRadius:8, padding:"8px 12px", marginBottom:10, fontFamily:"monospace", fontSize:10, color:C.purple, wordBreak:"break-all" }}>{buildURL(lf)}</div>
               <div style={{ display:"flex", gap:8 }}><button onClick={saveLink} style={btn(C.accent,true)}>💾 Save</button><button onClick={()=>setShowLF(false)} style={btn(C.muted)}>বাতিল</button></div>
@@ -158,7 +168,7 @@ export default function Marketing({ themeKey }) {
                 <div style={{ flex:1, minWidth:160 }}>
                   <div style={{ fontWeight:700, fontSize:13 }}>{l.label}</div>
                   <div style={{ fontFamily:"monospace", fontSize:10, color:C.purple, marginTop:4, wordBreak:"break-all", background:`${C.purple}0a`, padding:"4px 8px", borderRadius:6 }}>{full}</div>
-                  <div style={{ display:"flex", gap:10, marginTop:6, fontSize:11 }}><span>📊 <b style={{ color:C.accent }}>{l.click_count||0}</b> clicks</span><span style={{ color:C.accent2 }}>{l.utm_source}</span><span>{l.utm_medium}</span></div>
+                  <div style={{ display:"flex", gap:10, marginTop:6, fontSize:11, flexWrap:"wrap" }}><span>📊 <b style={{ color:C.accent }}>{l.click_count||0}</b> clicks</span><span style={{ color:C.accent2 }}>{l.utm_source}</span><span>{l.utm_medium}</span>{l.branchId && <span style={{ color:C.yellow }}>🏢 {branches.find(b=>b.id===l.branchId)?.name||"—"}</span>}</div>
                 </div>
                 <div style={{ display:"flex", gap:6, flexShrink:0 }}>
                   <button onClick={()=>copy(full,l.id)} style={btn(C.purple,copied===l.id,true)}>{copied===l.id?"✅":"📋"}</button>
