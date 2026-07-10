@@ -19,6 +19,7 @@ export default function Clients({ themeKey }) {
   const [clients, setClients] = useState([]);
   const [team, setTeam] = useState([]);
   const [branches, setBranches] = useState([]);
+  const [allTasks, setAllTasks] = useState([]);
   const [open, setOpen] = useState(null);
   const [search, setSearch] = useState("");
   const [toast, setToast] = useState(null);
@@ -26,12 +27,13 @@ export default function Clients({ themeKey }) {
   const showToast = (msg,type="ok") => { setToast({msg,type}); setTimeout(()=>setToast(null),3000); };
 
   const reload = async () => {
-    const [cl, pf, br] = await Promise.all([
-      getAll(COLLECTIONS.clients), getAll(COLLECTIONS.profiles), getAll(COLLECTIONS.branches),
+    const [cl, pf, br, tk] = await Promise.all([
+      getAll(COLLECTIONS.clients), getAll(COLLECTIONS.profiles), getAll(COLLECTIONS.branches), getAll(COLLECTIONS.tasks),
     ]);
     setClients(cl.filter(c=>!c.archived));
     setTeam(pf.filter(p=>p.role!=="student"));
     setBranches(br.filter(b=>!b.archived));
+    setAllTasks(tk.filter(t=>!t.archived));
     setLoading(false);
   };
   useEffect(()=>{ reload(); }, []);
@@ -51,7 +53,7 @@ export default function Clients({ themeKey }) {
   if (loading) return <div style={{ color:C.muted, textAlign:"center", padding:40 }}>🎓 Clients load হচ্ছে...</div>;
 
   if (open) return (
-    <ClientDetail themeKey={themeKey} client={open} setOpen={setOpen} team={team} branches={branches}
+    <ClientDetail themeKey={themeKey} client={open} setOpen={setOpen} team={team} branches={branches} allTasks={allTasks}
       profile={profile} canApprove={can("approveDocuments")} isStudent={isStudent} isAdmin={isAdmin}
       reload={reload} cName={cName} bName={bName} showToast={showToast}/>
   );
@@ -99,7 +101,7 @@ export default function Clients({ themeKey }) {
   );
 }
 
-function ClientDetail({ themeKey, client, setOpen, team, branches, profile, canApprove, isStudent, isAdmin, reload, cName, bName, showToast }) {
+function ClientDetail({ themeKey, client, setOpen, team, branches, allTasks, profile, canApprove, isStudent, isAdmin, reload, cName, bName, showToast }) {
   const C = THEMES[themeKey];
   const inp = mkInp(C); const btn = mkBtn(C); const card = mkCard(C);
 
@@ -118,9 +120,7 @@ function ClientDetail({ themeKey, client, setOpen, team, branches, profile, canA
   const [noteText, setNoteText] = useState("");
   const [addMemberId, setAddMemberId] = useState("");
   const [addDept, setAddDept] = useState("Marketing");
-  
-  const { settings: _clientSettings } = useAuth();
-  const DEPARTMENTS = _clientSettings?.departments || ["Marketing","Sales","Counselor","Admission","Visa","Documentation","Other"];
+  const DEPARTMENTS = ["Marketing","Sales","Counselor","Admission","Visa","Documentation","Other"];
 
   const addTeamMember = async () => {
     if (!addMemberId) return;
@@ -137,13 +137,11 @@ function ClientDetail({ themeKey, client, setOpen, team, branches, profile, canA
     setLocal(p=>({...p, assignedTeam:next}));
     await update(COLLECTIONS.clients, client.id, { assignedTeam: next });
   };
-  
   const changeCounselor = async (val) => {
     setLocal(p=>({...p, counselorId: val||null }));
     await update(COLLECTIONS.clients, client.id, { counselorId: val||null });
     showToast("✅ Primary Counselor আপডেট হয়েছে");
   };
-
   const changeBranch = async (val) => {
     setLocal(p=>({...p, branchId: val||"" }));
     await update(COLLECTIONS.clients, client.id, { branchId: val||"", branchSuggestedByPartner: false });
@@ -161,7 +159,11 @@ function ClientDetail({ themeKey, client, setOpen, team, branches, profile, canA
 
   const setStage = async (which, val) => {
     if (which==="app") await save({ applicationStage: val });
-    else await save({ visaStage: val });
+    else {
+      const patch = { visaStage: val };
+      if (val === VISA_STAGES.length-1 && local.visaStage !== VISA_STAGES.length-1) patch.visaApprovedAt = nowISO();
+      await save(patch);
+    }
     await logActivity(profile?.id, profile?.name, "client stage বদলেছেন", `${local.name} — ${which}`);
   };
 
@@ -187,6 +189,9 @@ function ClientDetail({ themeKey, client, setOpen, team, branches, profile, canA
     ...(!isStudent ? (local.notes||[]).map(m=>({...m, kind:"note"})) : []),
   ].sort((a,b)=>new Date(a.at)-new Date(b.at));
 
+  const linkedTasks = (allTasks||[]).filter(t => t.linkedType==="Client" && t.linkedId===client.id)
+    .sort((a,b)=> new Date(b.createdAt)-new Date(a.createdAt));
+
   return (
     <div>
       <div style={{ display:"flex", alignItems:"center", gap:10, marginBottom:12, flexWrap:"wrap" }}>
@@ -202,7 +207,6 @@ function ClientDetail({ themeKey, client, setOpen, team, branches, profile, canA
         <input value={local.university} onChange={e=>setLocal(p=>({...p,university:e.target.value}))} onBlur={e=>save({university:e.target.value})} placeholder="University নাম..." style={inp()} disabled={isStudent}/>
       </div>
 
-      {/* Primary Counselor (Admin) — student এর কাছে যিনি দেখাবে */}
       {isAdmin && (
         <div style={{ ...card({ padding:12, marginBottom:12 }) }}>
           <div style={{ fontSize:11, color:C.muted, marginBottom:3 }}>👤 প্রাথমিক Counselor (Student এর কাছে দেখাবে)</div>
@@ -213,7 +217,6 @@ function ClientDetail({ themeKey, client, setOpen, team, branches, profile, canA
         </div>
       )}
 
-      {/* Branch (Admin) — Partner suggest করতে পারে, Admin এর final confirm লাগবে */}
       {isAdmin && (
         <div style={{ ...card({ padding:12, marginBottom:12, border: !local.branchId ? `1px solid ${C.yellow}` : undefined }) }}>
           <div style={{ fontSize:11, color:C.muted, marginBottom:3 }}>
@@ -285,14 +288,19 @@ function ClientDetail({ themeKey, client, setOpen, team, branches, profile, canA
 
       {tab==="task" && (
         <div style={{ ...card({ padding:14 }) }}>
-          <div style={{ fontSize:12, color:C.muted, marginBottom:10 }}>এই client এর জন্য দেওয়া task সমূহ (Leads থেকে transfer সহ):</div>
-          {(local.tasks||[]).length===0 ? (
-            <div style={{ color:C.muted, fontSize:12, textAlign:"center", padding:20 }}>কোনো task নেই। Task menu থেকে দেওয়া যাবে।</div>
+          <div style={{ fontSize:12, color:C.muted, marginBottom:10 }}>এই client এর সাথে link করা task সমূহ (Task menu থেকে "🔗 Lead/Client যুক্ত করুন" দিয়ে যুক্ত হয়):</div>
+          {linkedTasks.length===0 ? (
+            <div style={{ color:C.muted, fontSize:12, textAlign:"center", padding:20 }}>কোনো task link করা নেই। Task menu থেকে নতুন task দিয়ে এই client কে link করুন।</div>
           ) : (
-            local.tasks.map((t,i)=>(
-              <div key={i} style={{ background:C.card2, borderRadius:8, padding:"8px 12px", marginBottom:6, fontSize:12 }}>
-                <span style={{ fontWeight:600 }}>{t.purpose}</span> {t.assignedToName && <span style={{ color:C.muted }}>→ {t.assignedToName}</span>}
-                <div style={{ fontSize:10, color:C.muted }}>{fmtDateTime(t.at)}</div>
+            linkedTasks.map((t)=>(
+              <div key={t.id} style={{ background:C.card2, borderRadius:8, padding:"10px 12px", marginBottom:8 }}>
+                <div style={{ display:"flex", justifyContent:"space-between", flexWrap:"wrap", gap:6 }}>
+                  <span style={{ fontWeight:700, fontSize:13 }}>{t.title}</span>
+                  <span style={{ fontSize:10, fontWeight:700, color: t.finishedAt?C.green:C.yellow }}>{t.finishedAt?"✅ সম্পন্ন":"⏳ চলমান"}</span>
+                </div>
+                <div style={{ fontSize:11, color:C.muted, marginTop:3 }}>→ {t.assigneeNames?.join(", ")||t.assignedToName} {t.taskType && `· 🏷️ ${t.taskType}`}</div>
+                {t.statusText && <div style={{ fontSize:11, color:C.text, marginTop:3 }}>অবস্থা: {t.statusText}</div>}
+                <div style={{ fontSize:10, color:C.muted, marginTop:3 }}>{fmtDateTime(t.createdAt)} {t.dueAt && `· শেষ সময়: ${fmtDateTime(t.dueAt)}`}</div>
               </div>
             ))
           )}
