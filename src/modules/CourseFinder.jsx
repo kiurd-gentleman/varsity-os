@@ -524,19 +524,57 @@ function CourseForm({ C, inp, btn, initial, onSave, onCancel }) {
   );
 }
 
+// ── দুই coordinate এর মধ্যে দূরত্ব (km) — nearest branch বের করতে ──
+const distanceKm = (lat1, lng1, lat2, lng2) => {
+  const R = 6371;
+  const dLat = (lat2-lat1) * Math.PI/180;
+  const dLng = (lng2-lng1) * Math.PI/180;
+  const a = Math.sin(dLat/2)**2 + Math.cos(lat1*Math.PI/180)*Math.cos(lat2*Math.PI/180)*Math.sin(dLng/2)**2;
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+};
+
 function ApplyNowModal({ C, inp, btn, card, course, team, branches, profile, isStudent, onClose, showToast }) {
   const [name, setName] = useState(isStudent ? (profile?.name||"") : ""); const [phone, setPhone] = useState(profile?.phone||""); const [email, setEmail] = useState(isStudent ? (profile?.email||"") : "");
   const [counselorId, setCounselorId] = useState(""); const [saving, setSaving] = useState(false);
+  const [branchId, setBranchId] = useState("");
+  const [branchSource, setBranchSource] = useState(""); // utm | geo-suggested | manual
+  const [geoStatus, setGeoStatus] = useState("checking"); // checking | done
+
+  // ── Branch attribution: UTM (সবচেয়ে নির্ভরযোগ্য) → Geo-location (suggestion) → Manual ──
+  useEffect(() => {
+    if (!isStudent) { setGeoStatus("done"); return; }
+    let utmBranch = null;
+    try { if (sessionStorage.getItem("vos_branch_source_type")==="utm") utmBranch = sessionStorage.getItem("vos_branch_source_id"); } catch {}
+    if (utmBranch && branches.some(b=>b.id===utmBranch)) {
+      setBranchId(utmBranch); setBranchSource("utm"); setGeoStatus("done");
+      return;
+    }
+    const branchesWithLoc = branches.filter(b=>b.lat!=null && b.lng!=null);
+    if (branchesWithLoc.length && navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          const { latitude, longitude } = pos.coords;
+          let nearest = null, minDist = Infinity;
+          branchesWithLoc.forEach(b => { const d = distanceKm(latitude, longitude, b.lat, b.lng); if (d < minDist) { minDist = d; nearest = b; } });
+          if (nearest) { setBranchId(nearest.id); setBranchSource("geo-suggested"); }
+          setGeoStatus("done");
+        },
+        () => setGeoStatus("done"),
+        { timeout: 6000 }
+      );
+    } else setGeoStatus("done");
+  }, [isStudent, branches]);
 
   const submit = async () => {
     if (!name.trim() || !phone.trim()) { showToast("নাম ও ফোন দিন","err"); return; }
+    if (isStudent && !branchId) { showToast("অনুগ্রহ করে Branch নির্বাচন করুন","err"); return; }
     setSaving(true);
     try {
       if (isStudent) {
         await add(COLLECTIONS.clients, {
           name: name.trim(), phone: phone.trim(), email: email.trim() || profile?.email,
           country: course.country, course: course.course, university: course.university,
-          counselorId: counselorId || null, branchId: "", // Admin/Counselor পরে নির্দিষ্ট করে দেবে, ভুল branch এ silently না বসিয়ে
+          counselorId: counselorId || null, branchId, branchSource: branchSource || "manual",
           appDocs: DEFAULT_APP_DOCS.map(d=>({ ...d, status:"pending" })),
           visaDocs: DEFAULT_VISA_DOCS.map(d=>({ ...d, status:"pending" })),
           applicationStage:0, visaStage:0, chat:[], notes:[], tasks:[],
@@ -550,7 +588,7 @@ function ApplyNowModal({ C, inp, btn, card, course, team, branches, profile, isS
           name: name.trim(), phone: phone.trim(), email: email.trim(),
           country: course.country, course: course.course,
           source:"Course Finder", priority:"High", status:"New",
-          counselorId: counselorId || null, branchId: "", // Admin/Counselor পরে নির্দিষ্ট করে দেবে, ভুল branch এ silently না বসিয়ে
+          counselorId: counselorId || null, branchId: "",
           notes:[{ text:`Applied for ${course.course} at ${course.university}. Tuition: ${course.tuitionFee||"—"}, Scholarship: ${course.scholarshipAmount||"—"}, Commission: ${course.commission||"—"}`, by:"System", at:nowISO() }],
           chat:[], tasks:[], createdBy: profile?.name || "Course Finder",
         });
@@ -570,6 +608,17 @@ function ApplyNowModal({ C, inp, btn, card, course, team, branches, profile, isS
         <div style={{ marginBottom:10 }}><div style={{ fontSize:11, color:C.muted, marginBottom:3 }}>নাম *</div><input value={name} onChange={e=>setName(e.target.value)} style={inp()}/></div>
         <div style={{ marginBottom:10 }}><div style={{ fontSize:11, color:C.muted, marginBottom:3 }}>ফোন *</div><input value={phone} onChange={e=>setPhone(e.target.value)} style={inp()}/></div>
         <div style={{ marginBottom:10 }}><div style={{ fontSize:11, color:C.muted, marginBottom:3 }}>ইমেইল</div><input value={email} onChange={e=>setEmail(e.target.value)} style={inp()}/></div>
+        {isStudent && (
+          <div style={{ marginBottom:10 }}>
+            <div style={{ fontSize:11, color:C.muted, marginBottom:3 }}>🏢 Branch * {geoStatus==="checking" && <span style={{ color:C.accent2 }}>(নিকটতম branch খোঁজা হচ্ছে...)</span>}</div>
+            <select value={branchId} onChange={e=>{ setBranchId(e.target.value); setBranchSource("manual"); }} style={inp()}>
+              <option value="">— নির্বাচন করুন —</option>
+              {branches.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}
+            </select>
+            {branchSource==="utm" && <div style={{ fontSize:10, color:C.green, marginTop:3 }}>🎯 Campaign link অনুযায়ী স্বয়ংক্রিয় নির্বাচিত</div>}
+            {branchSource==="geo-suggested" && <div style={{ fontSize:10, color:C.accent2, marginTop:3 }}>📍 আপনার অবস্থান অনুযায়ী নিকটতম — ভুল হলে বদলে নিন</div>}
+          </div>
+        )}
         <div style={{ marginBottom:14 }}>
           <div style={{ fontSize:11, color:C.muted, marginBottom:3 }}>Counselor (ঐচ্ছিক)</div>
           <select value={counselorId} onChange={e=>setCounselorId(e.target.value)} style={inp()}>
