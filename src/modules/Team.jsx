@@ -106,6 +106,9 @@ export default function Team({ themeKey }) {
               <select value={form.role} onChange={e=>setF("role",e.target.value)} style={inp()}>
                 <option value="team_member">Team Member</option>
                 <option value="branch_manager">Branch Manager</option>
+                <option value="intern">Intern</option>
+                <option value="partner">Partner (Smart Partner)</option>
+                <option value="aggregator">Aggregator</option>
                 {isAdmin && <option value="admin">Admin</option>}
               </select>
             </div>
