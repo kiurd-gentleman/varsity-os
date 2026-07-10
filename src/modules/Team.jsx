@@ -36,6 +36,9 @@ export default function Team({ themeKey }) {
   const [showForm, setShowForm] = useState(false);
   const [toast, setToast] = useState(null);
   const [creating, setCreating] = useState(false);
+  const [roleFilter, setRoleFilter] = useState("all");
+  const [editingId, setEditingId] = useState(null);
+  const [editForm, setEditForm] = useState(null);
 
   const positions = settings?.positions || ["Counselor","Admission Officer","Visa Officer"];
 
@@ -96,7 +99,27 @@ export default function Team({ themeKey }) {
     await reload();
   };
 
+  const startEdit = (m) => {
+    setEditingId(m.id);
+    setEditForm({ name:m.name||"", phone:m.phone||"", role:m.role, position:m.position||positions[0], branch:m.branch||"", salary:m.salary||"" });
+  };
+  const saveEdit = async () => {
+    if (!editForm.name.trim()) { showToast("নাম দিন","err"); return; }
+    await update(COLLECTIONS.profiles, editingId, {
+      name: editForm.name, phone: editForm.phone, role: editForm.role,
+      position: editForm.position, branch: editForm.branch,
+      salary: editForm.salary ? Number(editForm.salary) : 0,
+    });
+    showToast("✅ আপডেট হয়েছে");
+    setEditingId(null); setEditForm(null);
+    await reload();
+  };
+
   const bName = (id)=>branches.find(b=>b.id===id)?.name||"—";
+
+  const roleCounts = members.reduce((acc,m)=>{ acc[m.role]=(acc[m.role]||0)+1; return acc; }, {});
+  const visibleMembers = roleFilter==="all" ? members : members.filter(m=>m.role===roleFilter);
+  const FILTER_ROLES = ["admin","branch_manager","team_member","intern","partner","aggregator"];
 
   if (loading) return <div style={{ color:C.muted, textAlign:"center", padding:40 }}>👥 Team load হচ্ছে...</div>;
 
@@ -148,6 +171,16 @@ export default function Team({ themeKey }) {
         </div>
       )}
 
+      <div style={{ display:"flex", gap:6, flexWrap:"wrap", marginBottom:14 }}>
+        <button onClick={()=>setRoleFilter("all")} style={{ padding:"6px 12px", borderRadius:20, border:`1px solid ${roleFilter==="all"?C.accent:C.border}`, background:roleFilter==="all"?C.accent:"transparent", color:roleFilter==="all"?"#fff":C.text, fontSize:11, cursor:"pointer", fontFamily:"inherit", fontWeight:700 }}>সব ({members.length})</button>
+        {FILTER_ROLES.filter(r=>roleCounts[r]).map(r=>{
+          const rInfo = ROLES[r] || { label:r, color:C.muted };
+          return (
+            <button key={r} onClick={()=>setRoleFilter(r)} style={{ padding:"6px 12px", borderRadius:20, border:`1px solid ${roleFilter===r?rInfo.color:C.border}`, background:roleFilter===r?rInfo.color:"transparent", color:roleFilter===r?"#fff":rInfo.color, fontSize:11, cursor:"pointer", fontFamily:"inherit", fontWeight:700 }}>{rInfo.label} ({roleCounts[r]})</button>
+          );
+        })}
+      </div>
+
       <div style={{ display:"flex", flexDirection:"column", gap:8 }}>
         {members.length===0 && (
           <div style={{ ...card({ padding:30, textAlign:"center", color:C.muted }) }}>
@@ -155,10 +188,45 @@ export default function Team({ themeKey }) {
             <span style={{ fontSize:11 }}>"+ নতুন Member" চেপে counselor/team যোগ করুন।</span>
           </div>
         )}
-        {members.map(m=>{
+        {visibleMembers.map(m=>{
           const rInfo = ROLES[m.role] || { label:m.role, color:C.muted };
+          const isEditing = editingId === m.id;
           return (
-            <div key={m.id} style={{ ...card({ padding:14, display:"flex", alignItems:"center", gap:12, flexWrap:"wrap", opacity:m.active===false?0.5:1 }) }}>
+            <div key={m.id} style={{ ...card({ padding:14, opacity:m.active===false?0.5:1 }) }}>
+              {isEditing ? (
+                <div>
+                  <div style={{ fontWeight:700, color:C.accent2, marginBottom:10, fontSize:13 }}>✏️ {m.name} — Edit করুন</div>
+                  <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fit,minmax(130px,1fr))", gap:8, marginBottom:10 }}>
+                    <div><div style={{ fontSize:10, color:C.muted, marginBottom:2 }}>নাম</div><input value={editForm.name} onChange={e=>setEditForm(p=>({...p,name:e.target.value}))} style={inp()}/></div>
+                    <div><div style={{ fontSize:10, color:C.muted, marginBottom:2 }}>ফোন</div><input value={editForm.phone} onChange={e=>setEditForm(p=>({...p,phone:e.target.value}))} style={inp()}/></div>
+                    <div><div style={{ fontSize:10, color:C.muted, marginBottom:2 }}>Role</div>
+                      <select value={editForm.role} onChange={e=>setEditForm(p=>({...p,role:e.target.value}))} style={inp()}>
+                        <option value="team_member">Team Member</option>
+                        <option value="branch_manager">Branch Manager</option>
+                        <option value="intern">Intern</option>
+                        <option value="partner">Partner</option>
+                        <option value="aggregator">Aggregator</option>
+                        {isAdmin && <option value="admin">Admin</option>}
+                      </select>
+                    </div>
+                    <div><div style={{ fontSize:10, color:C.muted, marginBottom:2 }}>পদবি</div>
+                      <select value={editForm.position} onChange={e=>setEditForm(p=>({...p,position:e.target.value}))} style={inp()}>{positions.map(p=><option key={p}>{p}</option>)}</select>
+                    </div>
+                    <div><div style={{ fontSize:10, color:C.muted, marginBottom:2 }}>Branch</div>
+                      <select value={editForm.branch} onChange={e=>setEditForm(p=>({...p,branch:e.target.value}))} style={inp()}>
+                        <option value="">— নির্বাচন —</option>
+                        {branches.map(b=><option key={b.id} value={b.id}>{b.name}</option>)}
+                      </select>
+                    </div>
+                    <div><div style={{ fontSize:10, color:C.muted, marginBottom:2 }}>বেতন (BDT)</div><input type="number" value={editForm.salary} onChange={e=>setEditForm(p=>({...p,salary:e.target.value}))} style={inp()}/></div>
+                  </div>
+                  <div style={{ display:"flex", gap:8 }}>
+                    <button onClick={saveEdit} style={btn(C.accent,true,true)}>✅ Save</button>
+                    <button onClick={()=>{ setEditingId(null); setEditForm(null); }} style={btn(C.muted,false,true)}>বাতিল</button>
+                  </div>
+                </div>
+              ) : (
+              <div style={{ display:"flex", alignItems:"center", gap:12, flexWrap:"wrap" }}>
               <div style={{ width:42, height:42, borderRadius:"50%", background:`linear-gradient(135deg,${C.accent2},${C.purple})`, display:"flex", alignItems:"center", justifyContent:"center", fontWeight:800, color:"#fff", flexShrink:0 }}>
                 {(m.name||"?")[0].toUpperCase()}
               </div>
@@ -188,11 +256,16 @@ export default function Team({ themeKey }) {
                   {isAdmin && <input ref={el=>agreementRefs.current[m.id]=el} type="file" accept=".pdf" style={{ display:"none" }} onChange={e=>e.target.files[0]&&uploadAgreement(m.id, e.target.files[0])}/>}
                 </div>
               )}
-              {isAdmin && m.id!==profile?.id && (
+              {isAdmin && (
                 <div style={{ display:"flex", gap:4, flexDirection:"column" }}>
-                  <button onClick={()=>toggleActive(m)} style={btn(m.active===false?C.green:C.yellow,false,true)}>{m.active===false?"সক্রিয়":"নিষ্ক্রিয়"}</button>
-                  <button onClick={()=>doArchive(m.id)} style={btn(C.muted,false,true)}>📦</button>
+                  <button onClick={()=>startEdit(m)} style={btn(C.accent2,false,true)}>✏️ Edit</button>
+                  {m.id!==profile?.id && <>
+                    <button onClick={()=>toggleActive(m)} style={btn(m.active===false?C.green:C.yellow,false,true)}>{m.active===false?"সক্রিয়":"নিষ্ক্রিয়"}</button>
+                    <button onClick={()=>doArchive(m.id)} style={btn(C.muted,false,true)}>📦</button>
+                  </>}
                 </div>
+              )}
+              </div>
               )}
             </div>
           );
