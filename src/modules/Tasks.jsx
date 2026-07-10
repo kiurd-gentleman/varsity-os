@@ -1,4 +1,4 @@
-// VarsityOS · Tasks Module (v2)
+// VarsityOS · Tasks Module (v3 — Priority tier + Escalation)
 import { useState, useEffect, useMemo } from "react";
 import { useAuth } from "../contexts/AuthContext";
 import { THEMES, mkInp, mkBtn, mkCard } from "../lib/theme";
@@ -6,7 +6,17 @@ import { getAll, add, update, archive, logActivity } from "../lib/firestore-help
 import { COLLECTIONS, ROLES, nowISO, fmtDateTime, daysLeft } from "../lib/datamodel";
 
 const TASK_TYPES_FALLBACK = ["Call","Email","Document Review","Meeting","Follow-up","Internal","Other"];
-const ASSIGNABLE_ROLES = ["admin","branch_manager","team_member","intern","partner","aggregator"]; // Student বাদে সবাই task পাবে
+const ASSIGNABLE_ROLES = ["admin","branch_manager","team_member","intern","partner","aggregator"];
+
+const PRIORITY_LEVELS = ["Urgent","Important","General"];
+const PRIORITY_INFO = {
+  Urgent:    { label:"🔴 Urgent",    color:"#F44336" },
+  Important: { label:"🟠 Important", color:"#FF9800" },
+  General:   { label:"⚪ General",   color:"#5A7090" },
+  High:   { label:"🔴 Urgent",    color:"#F44336" },
+  Medium: { label:"🟠 Important", color:"#FF9800" },
+  Low:    { label:"⚪ General",   color:"#5A7090" },
+};
 
 export default function Tasks({ themeKey }) {
   const C = THEMES[themeKey];
@@ -50,9 +60,15 @@ export default function Tasks({ themeKey }) {
     );
   }, [tasks, isAdmin, profile]);
 
-  const filtered = myTasks.filter(t => tab==="pending" ? !t.finishedAt : t.finishedAt);
+  const canSeeEscalated = isAdmin || isBranchManager;
+  const escalatedTasks = useMemo(() =>
+    tasks.filter(t => t.dueAt && !t.finishedAt && new Date(t.dueAt) < new Date())
+      .sort((a,b) => new Date(a.dueAt) - new Date(b.dueAt)),
+  [tasks]);
 
-  const BLANK = { title:"", purpose:"", taskType: TASK_TYPES[0]||"Call", assignees:[], dueAt:"", reminderTo:"", priority:"Medium" };
+  const filtered = tab==="escalated" ? escalatedTasks : myTasks.filter(t => tab==="pending" ? !t.finishedAt : t.finishedAt);
+
+  const BLANK = { title:"", purpose:"", taskType: TASK_TYPES[0]||"Call", assignees:[], dueAt:"", reminderTo:"", priority:"Important" };
   const [form, setForm] = useState(BLANK);
   const setF = (k,v) => setForm(p=>({...p,[k]:v}));
   const toggleAssignee = (id) => setForm(p=>({...p, assignees: p.assignees.includes(id) ? p.assignees.filter(x=>x!==id) : [...p.assignees, id]}));
@@ -69,7 +85,6 @@ export default function Tasks({ themeKey }) {
   const selectLink = (item) => { setLinkedItem(item); setLinkQuery(""); };
   const clearLink = () => setLinkedItem(null);
 
-  // ── Assignee: scalable search+chip picker (৩০০ জন হলেও UI ভারী হবে না) ──
   const [assigneeQuery, setAssigneeQuery] = useState("");
   const [assigneeRoleFilter, setAssigneeRoleFilter] = useState("all");
   const assigneeResults = useMemo(() => {
@@ -131,6 +146,7 @@ export default function Tasks({ themeKey }) {
       <div style={{ display:"flex", gap:6, marginBottom:14, flexWrap:"wrap" }}>
         <button onClick={()=>setTab("pending")} style={btn(C.yellow, tab==="pending", true)}>⏳ চলমান ({myTasks.filter(t=>!t.finishedAt).length})</button>
         <button onClick={()=>setTab("done")} style={btn(C.accent, tab==="done", true)}>✅ সম্পন্ন ({myTasks.filter(t=>t.finishedAt).length})</button>
+        {canSeeEscalated && <button onClick={()=>setTab("escalated")} style={btn(C.red, tab==="escalated", true)}>🔺 Escalated ({escalatedTasks.length})</button>}
         <button onClick={()=>setTab("assign")} style={btn(C.purple, tab==="assign", true)}>+ নতুন Task দিন</button>
       </div>
 
@@ -171,7 +187,6 @@ export default function Tasks({ themeKey }) {
             )}
           </div>
 
-          {/* Multi-assignee — search+chip pattern, ১০০+ মানুষ হলেও UI ভারী হবে না */}
           <div style={{ marginBottom:10 }}>
             <div style={{ fontSize:11, color:C.muted, marginBottom:6 }}>কাদের দেবেন (একাধিক নির্বাচন করা যাবে) *</div>
 
@@ -225,8 +240,8 @@ export default function Tasks({ themeKey }) {
 
           <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fit,minmax(150px,1fr))", gap:10, marginBottom:12 }}>
             <div><div style={{ fontSize:11, color:C.muted, marginBottom:3 }}>সময়সীমা</div><input type="datetime-local" value={form.dueAt} onChange={e=>setF("dueAt",e.target.value)} style={inp()}/></div>
-            <div><div style={{ fontSize:11, color:C.muted, marginBottom:3 }}>অগ্রাধিকার</div><select value={form.priority} onChange={e=>setF("priority",e.target.value)} style={inp()}><option>High</option><option>Medium</option><option>Low</option></select></div>
-            <div><div style={{ fontSize:11, color:C.muted, marginBottom:3 }}>Reminder দেবে (soft reminder)</div>
+            <div><div style={{ fontSize:11, color:C.muted, marginBottom:3 }}>অগ্রাধিকার</div><select value={form.priority} onChange={e=>setF("priority",e.target.value)} style={inp()}>{PRIORITY_LEVELS.map(p=><option key={p} value={p}>{PRIORITY_INFO[p].label}</option>)}</select></div>
+            <div><div style={{ fontSize:11, color:C.muted, marginBottom:3 }}>🔺 Escalate to (overdue হলে যাকে জানানো হবে)</div>
               <select value={form.reminderTo} onChange={e=>setF("reminderTo",e.target.value)} style={inp()}>
                 <option value="">— কেউ না —</option>
                 {assignableTeam.map(t=><option key={t.id} value={t.id}>{t.name} — {ROLES[t.role]?.label}</option>)}
@@ -251,12 +266,12 @@ export default function Tasks({ themeKey }) {
                 <div style={{ display:"flex", justifyContent:"space-between", flexWrap:"wrap", gap:6, marginBottom:8 }}>
                   <div style={{ flex:1 }}>
                     <div style={{ fontWeight:700, fontSize:14 }}>
-                      {t.title} {t.priority==="High" && <span style={{ color:C.red, fontSize:10 }}>● HIGH</span>}
+                      {t.title} <span style={{ color:PRIORITY_INFO[t.priority]?.color||C.muted, fontSize:9, fontWeight:700, marginLeft:4 }}>{PRIORITY_INFO[t.priority]?.label||t.priority}</span>
                     </div>
                     <div style={{ fontSize:11, color:C.muted, marginTop:2 }}>
                       → {t.assigneeNames?.join(", ") || t.assignedToName} · assigned by {t.assignedByName} {t.taskType && `· 🏷️ ${t.taskType}`}
                     </div>
-                    {t.reminderToName && <div style={{ fontSize:10, color:C.orange }}>🔔 Reminder: {t.reminderToName}</div>}
+                    {t.reminderToName && <div style={{ fontSize:10, color:C.orange }}>🔺 Escalate to: {t.reminderToName}</div>}
                     {t.linkedName && <div style={{ fontSize:10, color:t.linkedType==="Lead"?C.accent2:C.green }}>{t.linkedType==="Lead"?"🧲":"🎓"} {t.linkedType}: {t.linkedName}</div>}
                   </div>
                   {t.finishedAt
@@ -294,7 +309,7 @@ export default function Tasks({ themeKey }) {
               </div>
             );
           })}
-          {filtered.length===0 && <div style={{ ...card({ padding:40, textAlign:"center", color:C.muted }) }}>কোনো {tab==="pending"?"চলমান":"সম্পন্ন"} task নেই।</div>}
+          {filtered.length===0 && <div style={{ ...card({ padding:40, textAlign:"center", color:C.muted }) }}>{tab==="escalated" ? "🎉 কোনো overdue task নেই — সবাই সময়মতো কাজ করছে!" : `কোনো ${tab==="pending"?"চলমান":"সম্পন্ন"} task নেই।`}</div>}
         </div>
       )}
     </div>
