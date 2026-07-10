@@ -63,10 +63,11 @@ export default function AppLayout({ themeKey, setThemeKey, active, setActive, ch
 
   return (
     <div style={{ background:C.bg, minHeight:"100vh", fontFamily:"'Inter',sans-serif", color:C.text, display:"flex", flexDirection:"column" }}>
+      {/* 🔴 TEMPORARY DEBUG BANNER — উপরে লাল ব্যানার */}
       <div style={{ position:"fixed", top:0, left:0, right:0, zIndex:999999, background:"#F44336", color:"#fff", fontSize:11, fontWeight:700, padding:"6px 8px", textAlign:"center", wordBreak:"break-all" }}>{debugInfo}</div>
       <div style={{ height:32 }}/>
 
-      <div style={{ background:`linear-gradient(135deg,${C.bg},${C.card})`, borderBottom:`1px solid ${C.border}`, padding:"11px 16px", display:"flex", alignItems:"center", justifyContent:"space-between", gap:8, position:"sticky", top:32, zIndex:200 }}>
+      <div style={{ background:`linear-gradient(135deg,${C.bg},${C.card})`, borderBottom:`1px solid ${C.border}`, padding:"11px 16px", display:"flex", alignItems:"center", justifyContent:"space-between", gap:8, position:"sticky", top:0, zIndex:200 }}>
         <div style={{ display:"flex", alignItems:"center", gap:10 }}>
           <button onClick={()=>setMenuOpen(!menuOpen)} style={{ background:C.card2, border:`1px solid ${C.border}`, color:C.text, borderRadius:8, width:38, height:38, cursor:"pointer", fontSize:18 }}>☰</button>
           <div style={{ width:38, height:38, background:`linear-gradient(135deg,${C.accent},${C.accent2})`, borderRadius:10, display:"flex", alignItems:"center", justifyContent:"center", fontSize:18 }}>🎓</div>
