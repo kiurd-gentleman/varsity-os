@@ -2,8 +2,8 @@
 import { useState, useEffect } from "react";
 import { useAuth } from "../contexts/AuthContext";
 import { THEMES, mkBtn, mkCard } from "../lib/theme";
-import { getAll } from "../lib/firestore-helpers";
-import { COLLECTIONS, APPLICATION_STAGES, VISA_STAGES, fmtMoney, fmtDate } from "../lib/datamodel";
+import { getAll, update, logActivity } from "../lib/firestore-helpers";
+import { COLLECTIONS, APPLICATION_STAGES, VISA_STAGES, fmtMoney, fmtDate, nowISO } from "../lib/datamodel";
 
 const waLink = (phone) => {
   if (!phone) return null;
@@ -37,6 +37,9 @@ export default function StudentDashboard({ themeKey, setActive }) {
   const [counselor, setCounselor] = useState(null);
   const [branch, setBranch] = useState(null);
   const [payments, setPayments] = useState([]);
+  const [partner, setPartner] = useState(null);
+  const [showDisconnect, setShowDisconnect] = useState(false);
+  const [disconnectReason, setDisconnectReason] = useState("");
 
   useEffect(() => {
     (async () => {
@@ -49,6 +52,7 @@ export default function StudentDashboard({ themeKey, setActive }) {
       setClient(myClient);
       if (myClient?.counselorId) setCounselor(pf.find(p=>p.id===myClient.counselorId) || null);
       if (myClient?.branchId) setBranch(br.find(b=>b.id===myClient.branchId) || null);
+      if (myClient?.referredByPartnerId) setPartner(pf.find(p=>p.id===myClient.referredByPartnerId) || null);
       setPayments(pm.filter(p=>p.email===profile?.email && !p.archived).sort((a,b)=>new Date(b.createdAt)-new Date(a.createdAt)));
       setLoading(false);
     })();
@@ -63,6 +67,29 @@ export default function StudentDashboard({ themeKey, setActive }) {
   };
 
   const pendingPayments = payments.filter(p=>p.status==="pending").length;
+
+  const confirmPartner = async () => {
+    await update(COLLECTIONS.clients, client.id, { partnerConfirmed: true });
+    await logActivity(profile?.id, profile?.name, "Partner referral confirm করেছেন", partner?.name);
+    setClient(p=>({ ...p, partnerConfirmed: true }));
+  };
+  const rejectPartner = async () => {
+    await update(COLLECTIONS.clients, client.id, {
+      partnerConfirmed: false, previousPartnerId: client.referredByPartnerId, referredByPartnerId: null,
+      partnerRemovedReason: "Student চিনতে পারেননি (confirm করেননি)", partnerRemovedAt: nowISO(),
+    });
+    setClient(p=>({ ...p, referredByPartnerId: null, partnerConfirmed: null })); setPartner(null);
+  };
+  const disconnectPartner = async () => {
+    if (!disconnectReason.trim()) return;
+    await update(COLLECTIONS.clients, client.id, {
+      previousPartnerId: client.referredByPartnerId, referredByPartnerId: null, partnerConfirmed: null,
+      partnerRemovedReason: disconnectReason.trim(), partnerRemovedAt: nowISO(),
+    });
+    await logActivity(profile?.id, profile?.name, "Partner সংযোগ বিচ্ছিন্ন করেছেন", disconnectReason.trim());
+    setClient(p=>({ ...p, referredByPartnerId: null, partnerConfirmed: null })); setPartner(null);
+    setShowDisconnect(false); setDisconnectReason("");
+  };
 
   if (loading) return <div style={{ color:C.muted, textAlign:"center", padding:40 }}>🎓 Dashboard load হচ্ছে...</div>;
 
@@ -102,6 +129,50 @@ export default function StudentDashboard({ themeKey, setActive }) {
               <div style={{ fontSize:12, color:C.muted }}>শীঘ্রই একজন counselor assign হবে।</div>
             )}
           </div>
+
+          {client.referredByPartnerId && client.partnerConfirmed === false && (
+            <div style={{ ...card({ padding:16, marginBottom:16, border:"1px solid #FF6B9D66", background:"#FF6B9D0a" }) }}>
+              <div style={{ fontWeight:700, fontSize:13, marginBottom:6, color:"#FF6B9D" }}>🤝 Referral Confirmation</div>
+              <div style={{ fontSize:12, color:C.muted, marginBottom:12 }}>
+                আপনি কি <b style={{ color:C.text }}>{partner?.name||"একজন Partner"}</b> এর মাধ্যমে যোগাযোগ করছেন?
+              </div>
+              <div style={{ display:"flex", gap:8 }}>
+                <button onClick={confirmPartner} style={btn(C.green,true,true)}>✅ হ্যাঁ, নিশ্চিত করছি</button>
+                <button onClick={rejectPartner} style={btn(C.muted,false,true)}>❌ না, চিনি না</button>
+              </div>
+            </div>
+          )}
+
+          {client.referredByPartnerId && client.partnerConfirmed === true && partner && (
+            <div style={{ ...card({ padding:16, marginBottom:16, border:"1px solid #FF6B9D44" }) }}>
+              <div style={{ fontWeight:700, fontSize:13, marginBottom:10, color:"#FF6B9D" }}>🤝 আপনার Partner</div>
+              <div style={{ display:"flex", gap:12, alignItems:"center", flexWrap:"wrap" }}>
+                <div style={{ width:44, height:44, borderRadius:"50%", background:"linear-gradient(135deg,#FF6B9D,#9C5CFF)", display:"flex", alignItems:"center", justifyContent:"center", fontWeight:800, color:"#fff", fontSize:17, flexShrink:0 }}>
+                  {(partner.name||"?")[0].toUpperCase()}
+                </div>
+                <div style={{ flex:1, minWidth:120 }}>
+                  <div style={{ fontWeight:700, fontSize:14 }}>{partner.name}</div>
+                  <div style={{ fontSize:11, color:C.muted }}>Smart Partner</div>
+                </div>
+                <div style={{ display:"flex", gap:6, flexWrap:"wrap" }}>
+                  {partner.phone && <a href={`tel:${partner.phone}`} style={{ ...btn(C.green,true,true), textDecoration:"none" }}>📞 Call</a>}
+                  {partner.phone && <a href={waLink(partner.phone)} target="_blank" rel="noreferrer" style={{ ...btn("#25D366",true,true), textDecoration:"none" }}>💬 WhatsApp</a>}
+                </div>
+              </div>
+              {!showDisconnect ? (
+                <button onClick={()=>setShowDisconnect(true)} style={{ ...btn(C.red,false,true), marginTop:12 }}>🔌 Partner সংযোগ বিচ্ছিন্ন করুন</button>
+              ) : (
+                <div style={{ marginTop:12 }}>
+                  <div style={{ fontSize:11, color:C.muted, marginBottom:5 }}>বিচ্ছিন্ন করার কারণ লিখুন *</div>
+                  <textarea value={disconnectReason} onChange={e=>setDisconnectReason(e.target.value)} rows={2} placeholder="কারণ লিখুন..." style={{ width:"100%", background:C.card2, border:`1px solid ${C.border}`, borderRadius:8, padding:10, color:C.text, fontFamily:"inherit", fontSize:12, resize:"vertical" }}/>
+                  <div style={{ display:"flex", gap:8, marginTop:8 }}>
+                    <button onClick={disconnectPartner} disabled={!disconnectReason.trim()} style={{ ...btn(C.red,true,true), opacity:disconnectReason.trim()?1:0.5 }}>নিশ্চিত করুন</button>
+                    <button onClick={()=>{ setShowDisconnect(false); setDisconnectReason(""); }} style={btn(C.muted,false,true)}>বাতিল</button>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
 
           <div style={{ ...card({ padding:16, marginBottom:16 }) }}>
             <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:12 }}>
