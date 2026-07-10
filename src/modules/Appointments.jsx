@@ -5,7 +5,7 @@ import { THEMES, mkInp, mkBtn, mkCard } from "../lib/theme";
 import { getAll, add, update, archive, logActivity } from "../lib/firestore-helpers";
 import { COLLECTIONS, nowISO, fmtDate, fmtDateTime } from "../lib/datamodel";
 
-const PURPOSES = ["General Counseling","Application Guidance","Visa Guidance","Document Review","Scholarship Discussion","Course Selection"];
+const PURPOSES_FALLBACK = ["General Counseling","Application Guidance","Visa Guidance","Document Review","Scholarship Discussion","Course Selection"];
 const STATUSES = { pending:{label:"Pending",color:"#FFC107"}, confirmed:{label:"Confirmed",color:"#0080FF"}, completed:{label:"সম্পন্ন",color:"#4CAF50"}, cancelled:{label:"বাতিল",color:"#F44336"} };
 
 const generateZoomLink = () => {
@@ -16,7 +16,8 @@ const generateZoomLink = () => {
 export default function Appointments({ themeKey }) {
   const C = THEMES[themeKey];
   const inp = mkInp(C); const btn = mkBtn(C); const card = mkCard(C);
-  const { profile, isAdmin, isBranchManager, isTeamMember, isStudent } = useAuth();
+  const { profile, isAdmin, isBranchManager, isTeamMember, isStudent, settings } = useAuth();
+  const PURPOSES = settings?.appointmentPurposes || PURPOSES_FALLBACK;
   const canManage = isAdmin || isBranchManager || isTeamMember;
 
   const [loading, setLoading] = useState(true);
@@ -73,7 +74,7 @@ export default function Appointments({ themeKey }) {
 
   const setStatus = async (a, status) => {
     await update(COLLECTIONS.appointments, a.id, { status });
-    await logActivity(profile?.id, profile?.name, "appointment status বদল", `${a.name} → ${status}`);
+    await logActivity(profile?.id, profile?.name, "appointment status बदल", `${a.name} → ${status}`);
     showToast(`✅ ${STATUSES[status]?.label}`);
     await reload();
   };
@@ -133,7 +134,7 @@ export default function Appointments({ themeKey }) {
               </select>
             </div>
             <div><div style={{ fontSize:11, color:C.muted, marginBottom:3 }}>তারিখ *</div><input type="date" value={form.date} onChange={e=>setF("date",e.target.value)} style={inp()}/></div>
-            <div><div style={{ fontSize:11, color:C.muted, marginBottom:3 }}>সময় *</div><input type="time" value={form.time} onChange={e=>setF("time",e.target.value)} style={inp()}/></div>
+            <div><div style={{ fontSize:11, color:C.muted, marginBottom:3 }}>সময় *</div><input type="time" value={form.time} onChange={e=>setF("time",e.target.value)} style={inp()}/></div>
             <div><div style={{ fontSize:11, color:C.muted, marginBottom:3 }}>উদ্দেশ্য</div>
               <select value={form.purpose} onChange={e=>setF("purpose",e.target.value)} style={inp()}>{PURPOSES.map(p=><option key={p}>{p}</option>)}</select>
             </div>
