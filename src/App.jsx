@@ -21,12 +21,20 @@ import Accounts from "./modules/Accounts";
 import Chat from "./modules/Chat";
 import Settings from "./modules/Settings";
 
-// ── Smart Partner Share Link Capture ──
-// কেউ ?ref=<partnerId> দিয়ে site এ ঢুকলে সেটা মনে রাখা হবে (নতুন signup এ ব্যবহার হবে)
+// ── Attribution Capture (first-touch — একবার set হলে session এ বদলাবে না) ──
+// ?ref=<partnerId> → Smart Partner referral
+// ?branch=<branchId> → Marketing/UTM link দিয়ে নির্দিষ্ট branch এর campaign থেকে এসেছে
 if (typeof window !== "undefined") {
-  const params = new URLSearchParams(window.location.search);
-  const ref = params.get("ref");
-  if (ref) { try { sessionStorage.setItem("vos_ref_partner", ref); } catch {} }
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const ref = params.get("ref");
+    const branch = params.get("branch");
+    if (ref && !sessionStorage.getItem("vos_ref_partner")) sessionStorage.setItem("vos_ref_partner", ref);
+    if (branch && !sessionStorage.getItem("vos_branch_source_id")) {
+      sessionStorage.setItem("vos_branch_source_id", branch);
+      sessionStorage.setItem("vos_branch_source_type", "utm");
+    }
+  } catch {}
 }
 
 function ModulePlaceholder({ name, icon, step, themeKey }) {
