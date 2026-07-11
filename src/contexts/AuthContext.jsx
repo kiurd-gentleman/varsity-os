@@ -25,7 +25,10 @@ export function AuthProvider({ children }) {
       if (fbUser) {
         setUser(fbUser);
         const profiles = await getAll(COLLECTIONS.profiles);
-        let p = profiles.find(x => (x.email || "").toLowerCase() === (fbUser.email || "").toLowerCase());
+        const matches = profiles.filter(x => (x.email || "").toLowerCase() === (fbUser.email || "").toLowerCase());
+        // 🔧 জরুরি fix: একই email এ ভুলবশত ২টা profile থাকলে (student duplicate) —
+        // সবসময় non-student (আসল staff/admin) profile কেই প্রাধান্য দেওয়া হবে
+        let p = matches.find(x => x.role !== "student") || matches[0] || null;
         if (!p) {
           let referredByPartnerId = null;
           try { referredByPartnerId = sessionStorage.getItem("vos_ref_partner") || null; } catch {}
