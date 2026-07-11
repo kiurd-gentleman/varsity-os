@@ -1,8 +1,10 @@
 // VarsityOS · Central Settings Module
+// Permission grid + Editable Lists + Dashboard Widget toggle + University↔Aggregator Switch।
+// ═══════════════════════════════════════════════════════════════
 import { useState, useEffect } from "react";
 import { useAuth } from "../contexts/AuthContext";
 import { THEMES, mkInp, mkBtn, mkCard } from "../lib/theme";
-import { saveSettings, getAll, update, add, logActivity } from "../lib/firestore-helpers";
+import { saveSettings, getAll, getWhere, update, add, logActivity } from "../lib/firestore-helpers";
 import { ROLES, COLLECTIONS, nowISO, fmtDateTime } from "../lib/datamodel";
 
 const PERM_LABELS = {
@@ -203,6 +205,11 @@ function WidgetsTab({ themeKey, settings, setSettings }) {
   );
 }
 
+// ═══════════════════════════════════════════════════════════════
+// UNIVERSITY ↔ AGGREGATOR MANAGEMENT — Production-grade, ১০০০+ university স্কেল করে।
+// Aggregator-grouped Accordion (lazy-render) + Search/Country/Aggregator filter +
+// Modal History (আলাদা audit-log collection, timeline latest-first) + Pagination।
+// ═══════════════════════════════════════════════════════════════
 function UniversityAggregatorTab({ themeKey, settings }) {
   const C = THEMES[themeKey];
   const inp = mkInp(C); const btn = mkBtn(C); const card = mkCard(C);
@@ -213,8 +220,19 @@ function UniversityAggregatorTab({ themeKey, settings }) {
   const [aggregators, setAggregators] = useState([]);
   const [uniMap, setUniMap] = useState({});
   const [toast, setToast] = useState(null);
-  const [expandedHistory, setExpandedHistory] = useState(null);
   const showToast = (msg) => { setToast(msg); setTimeout(()=>setToast(null),2500); };
+
+  const [search, setSearch] = useState("");
+  const [countryFilter, setCountryFilter] = useState("all");
+  const [aggFilter, setAggFilter] = useState("all");
+
+  const [expanded, setExpanded] = useState({});
+  const [groupPage, setGroupPage] = useState({});
+  const PAGE_SIZE = 30;
+
+  const [historyModal, setHistoryModal] = useState(null);
+  const [historyEntries, setHistoryEntries] = useState([]);
+  const [historyLoading, setHistoryLoading] = useState(false);
 
   const reload = async () => {
     const [courses, aggs, maps] = await Promise.all([
@@ -238,64 +256,151 @@ function UniversityAggregatorTab({ themeKey, settings }) {
   const switchAggregator = async (uniName, country, newAggId) => {
     const newAgg = aggregators.find(a=>a.id===newAggId);
     const existing = uniMap[uniName];
-    const historyEntry = { aggregatorId: newAggId||null, aggregatorName: newAgg?.name||"— কেউ না —", changedBy: profile?.name, changedAt: nowISO() };
-    if (existing) {
-      const history = [...(existing.history||[]), historyEntry];
-      await update(COLLECTIONS.universityAggregators, existing.id, {
-        currentAggregatorId: newAggId||null, currentAggregatorName: newAgg?.name||null, history,
-      });
-      setUniMap(p=>({ ...p, [uniName]: { ...existing, currentAggregatorId:newAggId||null, currentAggregatorName:newAgg?.name||null, history } }));
+    const previousAggregatorId = existing?.currentAggregatorId || null;
+    const previousAggregatorName = existing?.currentAggregatorName || null;
+
+    if (existing?.id) {
+      await update(COLLECTIONS.universityAggregators, existing.id, { currentAggregatorId: newAggId||null, currentAggregatorName: newAgg?.name||null });
+      setUniMap(p=>({ ...p, [uniName]: { ...existing, currentAggregatorId:newAggId||null, currentAggregatorName:newAgg?.name||null } }));
     } else {
-      const saved = await add(COLLECTIONS.universityAggregators, {
-        university: uniName, country, currentAggregatorId: newAggId||null, currentAggregatorName: newAgg?.name||null,
-        history: [historyEntry],
-      });
-      setUniMap(p=>({ ...p, [uniName]: { id:saved.id, university:uniName, country, currentAggregatorId:newAggId||null, currentAggregatorName:newAgg?.name||null, history:[historyEntry] } }));
+      const saved = await add(COLLECTIONS.universityAggregators, { university: uniName, country, currentAggregatorId: newAggId||null, currentAggregatorName: newAgg?.name||null });
+      setUniMap(p=>({ ...p, [uniName]: { id:saved.id, university:uniName, country, currentAggregatorId:newAggId||null, currentAggregatorName:newAgg?.name||null } }));
     }
-    await logActivity(profile?.id, profile?.name, "University-Aggregator switch", `${uniName} → ${newAgg?.name||"কেউ না"}`);
+
+    await add(COLLECTIONS.universityAggregatorHistory, {
+      university: uniName, previousAggregatorId, previousAggregatorName,
+      newAggregatorId: newAggId||null, newAggregatorName: newAgg?.name||null,
+      changedBy: profile?.name,
+    });
+    await logActivity(profile?.id, profile?.name, "University-Aggregator switch", `${uniName}: ${previousAggregatorName||"কেউ না"} → ${newAgg?.name||"কেউ না"}`);
     showToast(`✅ ${uniName} → ${newAgg?.name||"কেউ না"}`);
   };
 
-  const grouped = {};
-  universities.forEach(u => { (grouped[u.country] = grouped[u.country]||[]).push(u); });
+  const openHistory = async (uniName, country) => {
+    setHistoryModal({ university: uniName, country });
+    setHistoryLoading(true);
+    const entries = await getWhere(COLLECTIONS.universityAggregatorHistory, "university", uniName);
+    setHistoryEntries(entries.sort((a,b)=> new Date(b.createdAt) - new Date(a.createdAt)));
+    setHistoryLoading(false);
+  };
+
+  const filtered = universities.filter(u => {
+    if (search.trim() && !u.university.toLowerCase().includes(search.trim().toLowerCase())) return false;
+    if (countryFilter !== "all" && u.country !== countryFilter) return false;
+    return true;
+  });
+
+  const groups = {};
+  filtered.forEach(u => {
+    const map = uniMap[u.university];
+    const key = map?.currentAggregatorId || "unassigned";
+    const name = map?.currentAggregatorName || "⚠️ বরাদ্দ হয়নি";
+    if (!groups[key]) groups[key] = { name, universities: [] };
+    groups[key].universities.push(u);
+  });
+  let groupEntries = Object.entries(groups).sort((a,b)=> a[0]==="unassigned"?-1 : b[0]==="unassigned"?1 : a[1].name.localeCompare(b[1].name));
+  if (aggFilter !== "all") groupEntries = groupEntries.filter(([key])=>key===aggFilter);
+
+  const countryOptions = Array.from(new Set(universities.map(u=>u.country))).sort();
 
   if (loading) return <div style={{ color:C.muted, textAlign:"center", padding:30 }}>লোড হচ্ছে...</div>;
 
   return (
     <div>
       {toast && <div style={{ position:"fixed", top:70, right:16, zIndex:9999, background:"#8B5CF6", color:"#fff", borderRadius:10, padding:"11px 18px", fontWeight:700, fontSize:13 }}>{toast}</div>}
-      <div style={{ fontSize:11, color:C.muted, marginBottom:14 }}>Course Finder এ যোগ করা সব University এখানে স্বয়ংক্রিয়ভাবে আসবে। পাশে Aggregator নির্বাচন করলেই সেটা "switch" হিসেবে সক্রিয় হবে।</div>
-      {universities.length===0 && <div style={{ ...card({ padding:30, textAlign:"center", color:C.muted }) }}>Course Finder এ এখনো কোনো University যোগ করা হয়নি।</div>}
-      {Object.entries(grouped).map(([country, unis])=>(
-        <div key={country} style={{ ...card({ padding:16, marginBottom:14 }) }}>
-          <div style={{ fontWeight:800, fontSize:14, marginBottom:12, color:C.accent2 }}>🌍 {country} ({unis.length})</div>
-          <div style={{ display:"flex", flexDirection:"column", gap:8 }}>
-            {unis.map(u=>{
-              const mapDoc = uniMap[u.university];
-              const hasHistory = mapDoc?.history?.length > 0;
-              return (
-                <div key={u.university} style={{ background:C.card2, borderRadius:8, padding:"10px 12px" }}>
-                  <div style={{ display:"flex", gap:8, alignItems:"center", flexWrap:"wrap" }}>
-                    <span style={{ flex:1, fontSize:13, fontWeight:600, minWidth:140 }}>{u.university}</span>
-                    <select value={mapDoc?.currentAggregatorId||""} onChange={e=>switchAggregator(u.university, u.country, e.target.value)} style={inp({ width:170 })}>
-                      <option value="">— কেউ না —</option>
-                      {aggregators.map(a=><option key={a.id} value={a.id}>{a.name}</option>)}
-                    </select>
-                    {hasHistory && <button onClick={()=>setExpandedHistory(expandedHistory===u.university?null:u.university)} style={btn("#8B5CF6",false,true)}>📜 History ({mapDoc.history.length})</button>}
-                  </div>
-                  {expandedHistory===u.university && (
-                    <div style={{ marginTop:8, borderTop:`1px solid ${C.border}`, paddingTop:8 }}>
-                      {mapDoc.history.slice().reverse().map((h,i)=>(
-                        <div key={i} style={{ fontSize:10, color:C.muted, padding:"3px 0" }}>{h.aggregatorName} — {h.changedBy} · {fmtDateTime(h.changedAt)}</div>
-                      ))}
-                    </div>
-                  )}
+
+      <div style={{ ...card({ padding:14, marginBottom:14, display:"flex", gap:8, flexWrap:"wrap" }) }}>
+        <input value={search} onChange={e=>setSearch(e.target.value)} placeholder="🔍 University নাম খুঁজুন..." style={inp({ flex:1, minWidth:160 })}/>
+        <select value={countryFilter} onChange={e=>setCountryFilter(e.target.value)} style={inp({ width:130 })}>
+          <option value="all">🌍 সব Country</option>
+          {countryOptions.map(c=><option key={c} value={c}>{c}</option>)}
+        </select>
+        <select value={aggFilter} onChange={e=>setAggFilter(e.target.value)} style={inp({ width:170 })}>
+          <option value="all">🏛️ সব Aggregator</option>
+          <option value="unassigned">⚠️ বরাদ্দ হয়নি</option>
+          {aggregators.map(a=><option key={a.id} value={a.id}>{a.name}</option>)}
+        </select>
+      </div>
+
+      <div style={{ fontSize:11, color:C.muted, marginBottom:10 }}>
+        মোট {filtered.length}টি University · {groupEntries.length}টি Aggregator group
+      </div>
+
+      {groupEntries.length===0 && <div style={{ ...card({ padding:30, textAlign:"center", color:C.muted }) }}>কোনো ফলাফল পাওয়া যায়নি।</div>}
+
+      {groupEntries.map(([key, group])=>{
+        const isExpanded = aggFilter!=="all" || !!expanded[key];
+        const shown = groupPage[key] || PAGE_SIZE;
+        const visibleUnis = group.universities.slice(0, shown);
+        const isUnassigned = key === "unassigned";
+        return (
+          <div key={key} style={{ ...card({ padding:0, marginBottom:10, overflow:"hidden", border:isUnassigned?`1px solid ${C.yellow}55`:`1px solid ${C.border}` }) }}>
+            <button onClick={()=>setExpanded(p=>({ ...p, [key]: !p[key] }))} style={{ width:"100%", display:"flex", justifyContent:"space-between", alignItems:"center", padding:"12px 16px", background:"transparent", border:"none", cursor:"pointer", fontFamily:"inherit" }}>
+              <span style={{ fontWeight:800, fontSize:14, color:isUnassigned?C.yellow:"#8B5CF6" }}>{group.name} <span style={{ color:C.muted, fontWeight:400, fontSize:12 }}>({group.universities.length})</span></span>
+              <span style={{ color:C.muted, fontSize:14 }}>{isExpanded?"▲":"▼"}</span>
+            </button>
+            {isExpanded && (
+              <div style={{ padding:"0 12px 12px" }}>
+                <div style={{ display:"flex", flexDirection:"column", gap:8 }}>
+                  {visibleUnis.map(u=>{
+                    const mapDoc = uniMap[u.university];
+                    return (
+                      <div key={u.university} style={{ background:C.card2, borderRadius:8, padding:"10px 12px" }}>
+                        <div style={{ display:"flex", gap:8, alignItems:"center", flexWrap:"wrap" }}>
+                          <div style={{ flex:1, minWidth:140 }}>
+                            <div style={{ fontSize:13, fontWeight:600 }}>{u.university}</div>
+                            <div style={{ fontSize:10, color:C.muted }}>🌍 {u.country}</div>
+                          </div>
+                          <select value={mapDoc?.currentAggregatorId||""} onChange={e=>switchAggregator(u.university, u.country, e.target.value)} style={inp({ width:160 })}>
+                            <option value="">— কেউ না —</option>
+                            {aggregators.map(a=><option key={a.id} value={a.id}>{a.name}</option>)}
+                          </select>
+                          <button onClick={()=>openHistory(u.university, u.country)} style={btn("#8B5CF6",false,true)}>📜 History</button>
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
-              );
-            })}
+                {group.universities.length > shown && (
+                  <button onClick={()=>setGroupPage(p=>({ ...p, [key]: shown+PAGE_SIZE }))} style={{ ...btn(C.accent2,false,true), width:"100%", marginTop:10 }}>
+                    আরও দেখুন ({group.universities.length - shown} বাকি)
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+        );
+      })}
+
+      {historyModal && (
+        <div onClick={()=>setHistoryModal(null)} style={{ position:"fixed", inset:0, zIndex:9999, background:"rgba(0,0,0,0.7)", display:"flex", alignItems:"center", justifyContent:"center", padding:16 }}>
+          <div onClick={e=>e.stopPropagation()} style={{ ...card({ padding:20, width:"100%", maxWidth:420, maxHeight:"75vh", overflowY:"auto", border:"1px solid #8B5CF6" }) }}>
+            <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:6 }}>
+              <div style={{ fontWeight:800, fontSize:15 }}>📜 History</div>
+              <button onClick={()=>setHistoryModal(null)} style={{ background:C.red, color:"#fff", border:"none", borderRadius:"50%", width:24, height:24, cursor:"pointer", fontSize:13 }}>✕</button>
+            </div>
+            <div style={{ fontSize:12, color:C.muted, marginBottom:14 }}>{historyModal.university} · {historyModal.country}</div>
+            {historyLoading ? (
+              <div style={{ textAlign:"center", color:C.muted, padding:20 }}>লোড হচ্ছে...</div>
+            ) : historyEntries.length===0 ? (
+              <div style={{ textAlign:"center", color:C.muted, padding:20 }}>এখনো কোনো পরিবর্তনের ইতিহাস নেই।</div>
+            ) : (
+              <div style={{ display:"flex", flexDirection:"column", gap:10 }}>
+                {historyEntries.map((h,i)=>(
+                  <div key={h.id||i} style={{ background:C.card2, borderRadius:8, padding:"10px 12px", borderLeft:`3px solid #8B5CF6` }}>
+                    <div style={{ fontSize:12 }}>
+                      <span style={{ color:C.muted }}>{h.previousAggregatorName||"— কেউ না —"}</span>
+                      <span style={{ margin:"0 6px", color:C.muted }}>→</span>
+                      <span style={{ fontWeight:700, color:"#8B5CF6" }}>{h.newAggregatorName||"— কেউ না —"}</span>
+                    </div>
+                    <div style={{ fontSize:10, color:C.muted, marginTop:4 }}>{h.changedBy} · {fmtDateTime(h.createdAt)}</div>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         </div>
-      ))}
+      )}
     </div>
   );
 }
