@@ -280,7 +280,7 @@ function UniversityAggregatorTab({ themeKey, settings }) {
     setHistoryModal({ university: uniName, country });
     setHistoryLoading(true);
     const entries = await getWhere(COLLECTIONS.universityAggregatorHistory, "university", uniName);
-    setHistoryEntries(entries.sort((a,b)=> new Date(b.createdAt) - new Date(a.createdAt)));
+    setHistoryEntries(entries.filter(h=>!h.applicationId).sort((a,b)=> new Date(b.createdAt) - new Date(a.createdAt)));
     setHistoryLoading(false);
   };
 
