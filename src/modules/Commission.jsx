@@ -3,7 +3,7 @@ import { useState, useEffect, useMemo } from "react";
 import { useAuth } from "../contexts/AuthContext";
 import { THEMES, mkInp, mkBtn, mkCard } from "../lib/theme";
 import { getAll, add, update, logActivity } from "../lib/firestore-helpers";
-import { COLLECTIONS, VISA_STAGES, DEFAULT_COMMISSION_RULES, DEFAULT_REFERRAL_RATES, DEFAULT_VISA_PAYOUT_DELAY_MONTHS, DEFAULT_PARTNER_COMMISSION, nowISO, fmtDate, fmtDateTime, fmtMoney } from "../lib/datamodel";
+import { COLLECTIONS, APPLICATION_STAGES, VISA_STAGES, DEFAULT_COMMISSION_RULES, DEFAULT_REFERRAL_RATES, DEFAULT_VISA_PAYOUT_DELAY_MONTHS, DEFAULT_PARTNER_COMMISSION, nowISO, fmtDate, fmtDateTime, fmtMoney } from "../lib/datamodel";
 
 export default function Commission({ themeKey }) {
   const C = THEMES[themeKey];
@@ -20,10 +20,12 @@ export default function Commission({ themeKey }) {
         <button style={CT(tab==="visa")} onClick={()=>setTab("visa")}>🎓 Visa Commission</button>
         <button style={CT(tab==="referral",C.purple)} onClick={()=>setTab("referral")}>🎁 Share & Earn</button>
         <button style={CT(tab==="partner","#FF6B9D")} onClick={()=>setTab("partner")}>🤝 Partner Commission</button>
+        <button style={CT(tab==="aggregator","#8B5CF6")} onClick={()=>setTab("aggregator")}>🏛️ Aggregator Release</button>
       </div>
       {tab==="visa" && <VisaCommission themeKey={themeKey}/>}
       {tab==="referral" && <ReferralLedger themeKey={themeKey}/>}
       {tab==="partner" && <PartnerCommission themeKey={themeKey}/>}
+      {tab==="aggregator" && <AggregatorRelease themeKey={themeKey}/>}
     </div>
   );
 }
@@ -58,7 +60,6 @@ function VisaCommission({ themeKey }) {
   const pendingGeneration = visaApproved.filter(c => !withCommission.has(c.id));
 
   const cName = (id)=>team.find(t=>t.id===id)?.name||"Unassigned";
-
   const ruleFor = (country) => rules[country] || rules.Other || DEFAULT_COMMISSION_RULES.Other;
 
   const generateCommission = async (client) => {
@@ -257,10 +258,6 @@ function ReferralLedger({ themeKey }) {
   );
 }
 
-// ═══════════════════════════════════════════════════════════════
-// PARTNER COMMISSION — Smart Partner এর File Open + Visa Approved কমিশন
-// Country-wise visa payout delay সহ (যেমন UK: visa approved এর ৪ মাস পর)
-// ═══════════════════════════════════════════════════════════════
 function PartnerCommission({ themeKey }) {
   const C = THEMES[themeKey];
   const inp = mkInp(C); const btn = mkBtn(C); const card = mkCard(C);
@@ -399,6 +396,181 @@ function PartnerCommission({ themeKey }) {
           </div>
         ))}
         {commissions.length===0 && <div style={{ ...card({ padding:30, textAlign:"center", color:C.muted }) }}>কোনো partner commission নেই।</div>}
+      </div>
+    </div>
+  );
+}
+
+const CURRENCIES = ["USD","GBP","EUR","CAD","AUD","BDT"];
+const MILESTONES = ["Admission Commission","Visa Commission","Visa Service Charge"];
+
+function AggregatorRelease({ themeKey }) {
+  const C = THEMES[themeKey];
+  const inp = mkInp(C); const btn = mkBtn(C); const card = mkCard(C);
+  const { profile, isAdmin, isBranchManager } = useAuth();
+  const canManage = isAdmin || isBranchManager;
+
+  const [loading, setLoading] = useState(true);
+  const [applications, setApplications] = useState([]);
+  const [clients, setClients] = useState([]);
+  const [releases, setReleases] = useState([]);
+  const [toast, setToast] = useState(null);
+  const showToast = (msg) => { setToast(msg); setTimeout(()=>setToast(null),3000); };
+
+  const [showForm, setShowForm] = useState(null);
+  const FORM_BLANK = { expectedAmount:"", currency:"USD", expectedDate:"", bankAccount:"", taxPercent:"0", fxRate:"" };
+  const [form, setForm] = useState(FORM_BLANK);
+
+  const reload = async () => {
+    const [apps, cls, rels] = await Promise.all([
+      getAll(COLLECTIONS.applications), getAll(COLLECTIONS.clients), getAll(COLLECTIONS.aggregatorCommissions),
+    ]);
+    setApplications(apps.filter(a=>a.assignedAggregatorId));
+    setClients(cls);
+    setReleases(rels.filter(r=>!r.archived));
+    setLoading(false);
+  };
+  useEffect(()=>{ reload(); }, []);
+
+  const clientOf = (clientId) => clients.find(c=>c.id===clientId);
+  const hasRelease = (applicationId, milestone) => releases.some(r=>r.applicationId===applicationId && r.milestone===milestone);
+
+  const admissionEligible = applications.filter(a => {
+    const cl = clientOf(a.clientId);
+    return cl && (cl.applicationStage??0) >= 3 && !hasRelease(a.id, "Admission Commission");
+  });
+  const visaEligible = applications.filter(a => {
+    const cl = clientOf(a.clientId);
+    return cl && cl.visaStage === VISA_STAGES.length-1;
+  });
+
+  const openForm = (application, milestone) => {
+    setShowForm({ application, milestone });
+    setForm(FORM_BLANK);
+  };
+
+  const generateRelease = async () => {
+    if (!form.expectedAmount || !form.expectedDate) { showToast("Amount ও Date দিন"); return; }
+    const { application, milestone } = showForm;
+    const cl = clientOf(application.clientId);
+    const taxPct = Number(form.taxPercent||0);
+    const netAfterTax = Number(form.expectedAmount) * (1 - taxPct/100);
+    const fx = Number(form.fxRate||0);
+    const netLocal = fx ? netAfterTax * fx : null;
+    await add(COLLECTIONS.aggregatorCommissions, {
+      applicationId: application.id, clientId: application.clientId, clientName: cl?.name||application.clientName,
+      aggregatorId: application.assignedAggregatorId, aggregatorName: application.assignedAggregatorName,
+      university: application.university, country: application.country,
+      milestone, expectedAmount: Number(form.expectedAmount), currency: form.currency,
+      expectedDate: form.expectedDate, bankAccount: form.bankAccount, taxPercent: taxPct,
+      netAfterTax, fxRate: fx||null, netLocalAmount: netLocal,
+      status:"pending", createdBy: profile?.name,
+    });
+    await logActivity(profile?.id, profile?.name, "Aggregator commission release তৈরি", `${cl?.name} — ${milestone} — ${form.currency} ${form.expectedAmount}`);
+    showToast("✅ Release তৈরি হয়েছে");
+    setShowForm(null); await reload();
+  };
+
+  const markReceived = async (r) => {
+    await update(COLLECTIONS.aggregatorCommissions, r.id, { status:"received", receivedAt: nowISO() });
+    showToast("✅ Received হিসেবে চিহ্নিত হয়েছে");
+    await reload();
+  };
+
+  const daysUntil = (d) => Math.ceil((new Date(d)-new Date())/86400000);
+
+  const totalPendingLocal = releases.filter(r=>r.status==="pending" && r.netLocalAmount).reduce((s,r)=>s+r.netLocalAmount,0);
+  const totalReceivedLocal = releases.filter(r=>r.status==="received" && r.netLocalAmount).reduce((s,r)=>s+r.netLocalAmount,0);
+
+  if (loading) return <div style={{ color:C.muted, textAlign:"center", padding:30 }}>লোড হচ্ছে...</div>;
+
+  return (
+    <div>
+      {toast && <div style={{ position:"fixed", top:70, right:16, zIndex:9999, background:"#8B5CF6", color:"#fff", borderRadius:10, padding:"11px 18px", fontWeight:700, fontSize:13 }}>{toast}</div>}
+
+      <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fit,minmax(130px,1fr))", gap:10, marginBottom:16 }}>
+        <div style={{ ...card({ padding:12, textAlign:"center", border:`1px solid ${C.yellow}44` }) }}><div style={{ fontSize:11, color:C.muted }}>Pending (Net, BDT)</div><div style={{ fontSize:16, fontWeight:800, color:C.yellow }}>{fmtMoney(totalPendingLocal)}</div></div>
+        <div style={{ ...card({ padding:12, textAlign:"center", border:`1px solid ${C.green}44` }) }}><div style={{ fontSize:11, color:C.muted }}>Received (Net, BDT)</div><div style={{ fontSize:16, fontWeight:800, color:C.green }}>{fmtMoney(totalReceivedLocal)}</div></div>
+      </div>
+
+      {showForm && (
+        <div onClick={()=>setShowForm(null)} style={{ position:"fixed", inset:0, zIndex:9999, background:"rgba(0,0,0,0.7)", display:"flex", alignItems:"center", justifyContent:"center", padding:16 }}>
+          <div onClick={e=>e.stopPropagation()} style={{ ...card({ padding:20, width:"100%", maxWidth:400, border:"1px solid #8B5CF6" }) }}>
+            <div style={{ fontWeight:800, fontSize:15, marginBottom:4 }}>{showForm.milestone}</div>
+            <div style={{ fontSize:12, color:C.muted, marginBottom:14 }}>{clientOf(showForm.application.clientId)?.name} · {showForm.application.university}</div>
+            <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:8, marginBottom:10 }}>
+              <div><div style={{ fontSize:10, color:C.muted, marginBottom:2 }}>Expected Amount</div><input type="number" value={form.expectedAmount} onChange={e=>setForm(p=>({...p,expectedAmount:e.target.value}))} style={inp()}/></div>
+              <div><div style={{ fontSize:10, color:C.muted, marginBottom:2 }}>Currency</div><select value={form.currency} onChange={e=>setForm(p=>({...p,currency:e.target.value}))} style={inp()}>{CURRENCIES.map(c=><option key={c}>{c}</option>)}</select></div>
+              <div><div style={{ fontSize:10, color:C.muted, marginBottom:2 }}>Expected Date</div><input type="date" value={form.expectedDate} onChange={e=>setForm(p=>({...p,expectedDate:e.target.value}))} style={inp()}/></div>
+              <div><div style={{ fontSize:10, color:C.muted, marginBottom:2 }}>Tax %</div><input type="number" value={form.taxPercent} onChange={e=>setForm(p=>({...p,taxPercent:e.target.value}))} style={inp()}/></div>
+              <div style={{ gridColumn:"1/-1" }}><div style={{ fontSize:10, color:C.muted, marginBottom:2 }}>Bank Account</div><input value={form.bankAccount} onChange={e=>setForm(p=>({...p,bankAccount:e.target.value}))} placeholder="যে account এ পাব" style={inp()}/></div>
+              <div style={{ gridColumn:"1/-1" }}><div style={{ fontSize:10, color:C.muted, marginBottom:2 }}>FX Rate (1 {form.currency} = ? BDT, ঐচ্ছিক)</div><input type="number" step="any" value={form.fxRate} onChange={e=>setForm(p=>({...p,fxRate:e.target.value}))} placeholder="120.50" style={inp()}/></div>
+            </div>
+            {form.expectedAmount && (
+              <div style={{ background:C.card2, borderRadius:8, padding:10, marginBottom:12, fontSize:12 }}>
+                <div>Net (tax বাদে): <b>{form.currency} {(Number(form.expectedAmount)*(1-Number(form.taxPercent||0)/100)).toFixed(2)}</b></div>
+                {form.fxRate && <div>Net Local (BDT): <b style={{ color:C.green }}>{fmtMoney(Number(form.expectedAmount)*(1-Number(form.taxPercent||0)/100)*Number(form.fxRate))}</b></div>}
+              </div>
+            )}
+            <div style={{ display:"flex", gap:8 }}>
+              <button onClick={generateRelease} style={btn("#8B5CF6",true)}>✅ Release তৈরি করুন</button>
+              <button onClick={()=>setShowForm(null)} style={btn(C.muted)}>বাতিল</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {canManage && admissionEligible.length>0 && (
+        <div style={{ ...card({ padding:16, marginBottom:16, border:"1px solid #8B5CF644" }) }}>
+          <div style={{ fontWeight:700, color:"#8B5CF6", marginBottom:10 }}>🎓 Admission Commission বাকি ({admissionEligible.length})</div>
+          {admissionEligible.map(a=>(
+            <div key={a.id} style={{ display:"flex", justifyContent:"space-between", alignItems:"center", background:C.card2, borderRadius:8, padding:12, marginBottom:8, flexWrap:"wrap", gap:8 }}>
+              <div><div style={{ fontWeight:700, fontSize:13 }}>{clientOf(a.clientId)?.name}</div><div style={{ fontSize:11, color:C.muted }}>{a.university} · {a.assignedAggregatorName}</div></div>
+              <button onClick={()=>openForm(a,"Admission Commission")} style={btn("#8B5CF6",true,true)}>✅ Generate</button>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {canManage && visaEligible.length>0 && (
+        <div style={{ ...card({ padding:16, marginBottom:16, border:"1px solid #8B5CF644" }) }}>
+          <div style={{ fontWeight:700, color:"#8B5CF6", marginBottom:10 }}>🛂 Visa-ভিত্তিক Release বাকি ({visaEligible.length})</div>
+          {visaEligible.map(a=>(
+            <div key={a.id} style={{ background:C.card2, borderRadius:8, padding:12, marginBottom:8 }}>
+              <div style={{ fontWeight:700, fontSize:13 }}>{clientOf(a.clientId)?.name}</div>
+              <div style={{ fontSize:11, color:C.muted, marginBottom:8 }}>{a.university} · {a.assignedAggregatorName}</div>
+              <div style={{ display:"flex", gap:6, flexWrap:"wrap" }}>
+                {!hasRelease(a.id,"Visa Commission") && <button onClick={()=>openForm(a,"Visa Commission")} style={btn("#8B5CF6",true,true)}>✅ Visa Commission</button>}
+                {!hasRelease(a.id,"Visa Service Charge") && <button onClick={()=>openForm(a,"Visa Service Charge")} style={btn(C.orange,true,true)}>✅ Visa Service Charge (Student থেকে)</button>}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      <div style={{ display:"flex", flexDirection:"column", gap:10 }}>
+        {releases.slice().reverse().map(r=>{
+          const dLeft = r.status==="pending" ? daysUntil(r.expectedDate) : null;
+          return (
+            <div key={r.id} style={{ ...card({ padding:14, border:`1px solid ${r.status==="received"?C.green+"44":dLeft<0?C.red+"66":C.yellow+"44"}` }) }}>
+              <div style={{ display:"flex", justifyContent:"space-between", flexWrap:"wrap", gap:8 }}>
+                <div>
+                  <div style={{ fontWeight:800, fontSize:14 }}>{r.clientName} <span style={{ fontSize:11, color:"#8B5CF6" }}>· {r.milestone}</span></div>
+                  <div style={{ fontSize:11, color:C.muted }}>{r.university} · {r.aggregatorName} · {r.bankAccount||"—"}</div>
+                  <div style={{ fontSize:11, color:C.muted, marginTop:2 }}>Expected: {fmtDate(r.expectedDate)} {r.status==="pending" && (dLeft<0 ? <span style={{ color:C.red, fontWeight:700 }}> · ⚠️ {Math.abs(dLeft)} দিন Overdue</span> : dLeft<7 ? <span style={{ color:C.yellow, fontWeight:700 }}> · 🔔 {dLeft} দিন বাকি</span> : null)}</div>
+                </div>
+                <div style={{ textAlign:"right" }}>
+                  <div style={{ fontSize:15, fontWeight:800, color:"#8B5CF6" }}>{r.currency} {r.expectedAmount}</div>
+                  <div style={{ fontSize:11, color:C.muted }}>Tax {r.taxPercent}% · Net {r.netAfterTax?.toFixed(2)} {r.currency}</div>
+                  {r.netLocalAmount && <div style={{ fontSize:12, color:C.green, fontWeight:700 }}>≈ {fmtMoney(r.netLocalAmount)}</div>}
+                  <span style={{ fontSize:10, fontWeight:700, color: r.status==="received"?C.green:C.yellow }}>{r.status==="received"?"✅ Received":"⏳ Pending"}</span>
+                </div>
+              </div>
+              {canManage && r.status==="pending" && <button onClick={()=>markReceived(r)} style={{ ...btn(C.green,true,true), marginTop:8 }}>✅ Received হয়েছে</button>}
+            </div>
+          );
+        })}
+        {releases.length===0 && <div style={{ ...card({ padding:30, textAlign:"center", color:C.muted }) }}>কোনো Aggregator commission release নেই।</div>}
       </div>
     </div>
   );
