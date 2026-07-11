@@ -195,6 +195,7 @@ export const COLLECTIONS = {
   activityLog:   "activityLog",
   aggregators:   "aggregators",
   universityAggregators: "universityAggregators",
+  universityAggregatorHistory: "universityAggregatorHistory",
 };
 
 export const DEFAULT_SETTINGS = {
