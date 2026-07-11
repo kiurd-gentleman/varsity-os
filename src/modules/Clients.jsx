@@ -143,8 +143,9 @@ function ClientDetail({ themeKey, client, setOpen, team, branches, allTasks, agg
   const lockAggregatorForUniversity = async (uniName) => {
     if (!uniName || uniName === lastLockedUniversity) return;
     const appDoc = await findOrCreateApplication(uniName, local.country);
-    const maps = await getWhere(COLLECTIONS.universityAggregators, "university", uniName);
-    const mapDoc = maps[0];
+    // 🔧 case-insensitive + trim matching — সামান্য বানান/space পার্থক্যেও যেন university খুঁজে পায়
+    const allMaps = await getAll(COLLECTIONS.universityAggregators);
+    const mapDoc = allMaps.find(m => (m.university||"").trim().toLowerCase() === uniName.trim().toLowerCase());
     const newAggId = mapDoc?.currentAggregatorId || null;
     const newAggName = mapDoc?.currentAggregatorName || null;
     await update(COLLECTIONS.applications, appDoc.id, { assignedAggregatorId:newAggId, assignedAggregatorName:newAggName });
@@ -186,6 +187,14 @@ function ClientDetail({ themeKey, client, setOpen, team, branches, allTasks, agg
     const entries = await getWhere(COLLECTIONS.universityAggregatorHistory, "applicationId", local.applicationId);
     setAppHistoryEntries(entries.sort((a,b)=> new Date(b.createdAt)-new Date(a.createdAt)));
   };
+
+  // 🔧 জরুরি fix: যেসব Client এর University আগে থেকেই বসানো ছিল (feature আসার আগে) —
+  // তাদের কখনো Application তৈরি হয়নি, তাই ClientDetail খোলার সাথে সাথে auto-check করে তৈরি করে দিচ্ছি
+  useEffect(() => {
+    if (local.university && !local.applicationId) {
+      lockAggregatorForUniversity(local.university.trim());
+    }
+  }, []);
 
   const addTeamMember = async () => {
     if (!addMemberId) return;
