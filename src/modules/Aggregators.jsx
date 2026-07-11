@@ -151,18 +151,48 @@ function AggregatorDetail({ themeKey, company, setOpen, reload, profile, linkedL
     showToast("✅ Credential আপডেট হয়েছে (history তে লগ হয়েছে)");
   };
 
+  const { can } = useAuth();
+  const canSeeCommission = can("viewCommissionSheet");
+
+  const [intakeInput, setIntakeInput] = useState("");
   const uploadCommissionSheet = async (file) => {
     if (!file) return;
+    if (!intakeInput.trim()) { showToast("Intake লিখুন (যেমন: Fall 2026)","err"); return; }
     setUploading(true);
     try {
       const res = await uploadFile(`aggregators/${local.id}/commission`, file);
-      const fileData = { url:res.url, name:res.name, uploadedAt:nowISO(), uploadedBy:profile?.name };
-      await update(COLLECTIONS.aggregators, local.id, { commissionSheetFile: fileData });
-      setLocal(p=>({ ...p, commissionSheetFile: fileData }));
+      const ext = (file.name.split(".").pop()||"").toLowerCase();
+      const fileData = { id:Date.now().toString(36), url:res.url, name:res.name, format: ext==="pdf"?"PDF":"Excel", intake: intakeInput.trim(), uploadedAt:nowISO(), uploadedBy:profile?.name };
+      const commissionSheets = [...(local.commissionSheets||[]), fileData];
+      await update(COLLECTIONS.aggregators, local.id, { commissionSheets });
+      setLocal(p=>({ ...p, commissionSheets }));
+      setIntakeInput("");
       showToast("✅ Commission Sheet upload হয়েছে");
     } catch(e) { showToast("❌ Upload ব্যর্থ","err"); }
     setUploading(false);
   };
+  const removeCommissionSheet = async (id) => {
+    const commissionSheets = (local.commissionSheets||[]).filter(s=>s.id!==id);
+    await update(COLLECTIONS.aggregators, local.id, { commissionSheets });
+    setLocal(p=>({ ...p, commissionSheets }));
+  };
+
+  const [editingAgreement, setEditingAgreement] = useState(false);
+  const [agreementDates, setAgreementDates] = useState({ startDate: local.agreement?.startDate||"", endDate: local.agreement?.endDate||"" });
+  const [agreementUploading, setAgreementUploading] = useState(false);
+  const uploadAgreement = async (file) => {
+    setAgreementUploading(true);
+    try {
+      const res = await uploadFile(`aggregators/${local.id}/agreement`, file);
+      const agreement = { fileUrl:res.url, fileName:res.name, startDate:agreementDates.startDate, endDate:agreementDates.endDate, uploadedAt:nowISO(), uploadedBy:profile?.name };
+      await update(COLLECTIONS.aggregators, local.id, { agreement });
+      setLocal(p=>({ ...p, agreement }));
+      setEditingAgreement(false);
+      showToast("✅ Agreement সংরক্ষণ হয়েছে");
+    } catch(e) { showToast("❌ Upload ব্যর্থ","err"); }
+    setAgreementUploading(false);
+  };
+  const daysUntilExpiry = local.agreement?.endDate ? Math.ceil((new Date(local.agreement.endDate)-new Date())/86400000) : null;
 
   const saveContact = async () => {
     if (!contactForm.name.trim()) { showToast("নাম দিন","err"); return; }
@@ -283,18 +313,58 @@ function AggregatorDetail({ themeKey, company, setOpen, reload, profile, linkedL
         </div>
       </div>
 
+      {canSeeCommission && (
       <div style={{ ...card({ padding:16, marginBottom:14 }) }}>
-        <div style={{ fontWeight:700, fontSize:13, marginBottom:10 }}>📄 Commission Sheet</div>
-        {local.commissionSheetFile ? (
+        <div style={{ fontWeight:700, fontSize:13, marginBottom:10 }}>📄 Commission Sheet ({(local.commissionSheets||[]).length})</div>
+        <div style={{ display:"flex", gap:8, flexWrap:"wrap", marginBottom:12 }}>
+          <input value={intakeInput} onChange={e=>setIntakeInput(e.target.value)} placeholder="Intake লিখুন (Fall 2026)..." style={inp({ flex:1, minWidth:140 })}/>
+          <label style={{ ...btn(C.orange,true), cursor:"pointer" }}>{uploading?"⏳ আপলোড হচ্ছে...":"📤 Upload (PDF/Excel)"}<input type="file" accept=".pdf,.xlsx,.xls" style={{ display:"none" }} onChange={e=>e.target.files[0]&&uploadCommissionSheet(e.target.files[0])}/></label>
+        </div>
+        <div style={{ display:"flex", flexDirection:"column", gap:6 }}>
+          {(local.commissionSheets||[]).slice().reverse().map(s=>(
+            <div key={s.id} style={{ display:"flex", alignItems:"center", gap:8, background:C.card2, borderRadius:8, padding:"8px 12px", flexWrap:"wrap" }}>
+              <span style={{ fontSize:10, fontWeight:700, color:C.accent2, background:`${C.accent2}18`, borderRadius:5, padding:"2px 7px" }}>{s.intake}</span>
+              <span style={{ fontSize:11, color:C.muted }}>{s.format}</span>
+              <a href={s.url} target="_blank" rel="noreferrer" style={{ ...btn(C.accent2,false,true), textDecoration:"none" }}>⬇ Download</a>
+              <span style={{ fontSize:10, color:C.muted }}>{fmtDateTime(s.uploadedAt)} · {s.uploadedBy}</span>
+              <button onClick={()=>removeCommissionSheet(s.id)} style={{ marginLeft:"auto", background:"none", border:"none", color:C.red, cursor:"pointer" }}>✕</button>
+            </div>
+          ))}
+          {(local.commissionSheets||[]).length===0 && <div style={{ fontSize:12, color:C.muted, textAlign:"center", padding:10 }}>কোনো Commission Sheet upload করা হয়নি।</div>}
+        </div>
+      </div>
+      )}
+
+      {canSeeCommission && (
+      <div style={{ ...card({ padding:16, marginBottom:14, border: daysUntilExpiry!=null && daysUntilExpiry<60 ? `1px solid ${C.red}` : undefined }) }}>
+        <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:10 }}>
+          <div style={{ fontWeight:700, fontSize:13 }}>📝 Agreement</div>
+          <button onClick={()=>{ setAgreementDates({ startDate: local.agreement?.startDate||"", endDate: local.agreement?.endDate||"" }); setEditingAgreement(!editingAgreement); }} style={btn(C.yellow,false,true)}>{local.agreement?"🔄 Replace":"+ Upload"}</button>
+        </div>
+        {daysUntilExpiry!=null && (
+          daysUntilExpiry < 0 ? <div style={{ fontSize:12, color:C.red, fontWeight:700, marginBottom:8 }}>⚠️ Agreement মেয়াদ শেষ হয়ে গেছে ({Math.abs(daysUntilExpiry)} দিন আগে)!</div>
+          : daysUntilExpiry < 60 ? <div style={{ fontSize:12, color:C.yellow, fontWeight:700, marginBottom:8 }}>🔔 মেয়াদ শেষ হতে আর {daysUntilExpiry} দিন বাকি</div>
+          : <div style={{ fontSize:11, color:C.muted, marginBottom:8 }}>মেয়াদ শেষ হতে {daysUntilExpiry} দিন বাকি</div>
+        )}
+        {editingAgreement ? (
+          <div>
+            <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:8, marginBottom:10 }}>
+              <div><div style={{ fontSize:10, color:C.muted, marginBottom:2 }}>শুরুর তারিখ</div><input type="date" value={agreementDates.startDate} onChange={e=>setAgreementDates(p=>({...p,startDate:e.target.value}))} style={inp()}/></div>
+              <div><div style={{ fontSize:10, color:C.muted, marginBottom:2 }}>শেষের তারিখ</div><input type="date" value={agreementDates.endDate} onChange={e=>setAgreementDates(p=>({...p,endDate:e.target.value}))} style={inp()}/></div>
+            </div>
+            <label style={{ ...btn(C.accent,true), cursor:"pointer", display:"inline-block" }}>{agreementUploading?"⏳...":"📤 Agreement File (PDF) Upload করুন"}<input type="file" accept=".pdf" style={{ display:"none" }} onChange={e=>e.target.files[0]&&uploadAgreement(e.target.files[0])}/></label>
+            <button onClick={()=>setEditingAgreement(false)} style={{ ...btn(C.muted), marginLeft:8 }}>বাতিল</button>
+          </div>
+        ) : local.agreement ? (
           <div style={{ display:"flex", gap:8, alignItems:"center", flexWrap:"wrap" }}>
-            <a href={local.commissionSheetFile.url} target="_blank" rel="noreferrer" style={{ ...btn(C.accent2,true), textDecoration:"none" }}>⬇ Download</a>
-            <span style={{ fontSize:10, color:C.muted }}>{fmtDateTime(local.commissionSheetFile.uploadedAt)} · {local.commissionSheetFile.uploadedBy}</span>
-            <label style={{ ...btn(C.yellow,false,true), cursor:"pointer" }}>🔄 Replace<input type="file" accept=".pdf" style={{ display:"none" }} onChange={e=>e.target.files[0]&&uploadCommissionSheet(e.target.files[0])}/></label>
+            <a href={local.agreement.fileUrl} target="_blank" rel="noreferrer" style={{ ...btn(C.accent2,true), textDecoration:"none" }}>⬇ দেখুন</a>
+            <span style={{ fontSize:11, color:C.muted }}>{local.agreement.startDate} → {local.agreement.endDate}</span>
           </div>
         ) : (
-          <label style={{ ...btn(C.orange,true), cursor:"pointer", display:"inline-block" }}>{uploading?"⏳ আপলোড হচ্ছে...":"📤 Upload করুন"}<input type="file" accept=".pdf" style={{ display:"none" }} onChange={e=>e.target.files[0]&&uploadCommissionSheet(e.target.files[0])}/></label>
+          <div style={{ fontSize:12, color:C.muted }}>এখনো কোনো agreement upload করা হয়নি।</div>
         )}
       </div>
+      )}
 
       <div style={{ ...card({ padding:16, marginBottom:14 }) }}>
         <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:10 }}>
