@@ -15,14 +15,14 @@ export const DEFAULT_PERMISSIONS = {
     scholarships:true, marketing:true, coursefinder:true, appointments:true,
     payments:true, accounts:true, chat:true, blog:true, settings:true,
     seeAllBranches:true, manageSalary:true, manageCommission:true,
-    approveDocuments:true, manageRoles:true, viewAgreements:true, manageAggregators:true,
+    approveDocuments:true, manageRoles:true, viewAgreements:true, manageAggregators:true, viewCommissionSheet:true,
   },
   branch_manager: {
     dashboard:true, leads:true, clients:true, tasks:true, team:true, branches:true,
     scholarships:true, marketing:true, coursefinder:true, appointments:true,
     payments:true, accounts:true, chat:true, blog:false, settings:false,
     seeAllBranches:false, manageSalary:true, manageCommission:false,
-    approveDocuments:true, manageRoles:false, viewAgreements:true,
+    approveDocuments:true, manageRoles:false, viewAgreements:true, manageAggregators:true, viewCommissionSheet:true,
   },
   team_member: {
     dashboard:true, leads:true, clients:true, tasks:true, team:false, branches:false,
