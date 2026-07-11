@@ -29,7 +29,10 @@ export function AuthProvider({ children }) {
         // 🔧 জরুরি fix: একই email এ ভুলবশত ২টা profile থাকলে (student duplicate) —
         // সবসময় non-student (আসল staff/admin) profile কেই প্রাধান্য দেওয়া হবে
         let p = matches.find(x => x.role !== "student") || matches[0] || null;
-        if (!p) {
+        // 🔧 অতিরিক্ত সুরক্ষা: profiles.length===0 মানে fetch ব্যর্থ হয়েছে সন্দেহজনক
+        // (বাস্তবে কখনো পুরো profiles collection খালি থাকবে না) — এই অবস্থায় ভুল করে
+        // নতুন duplicate profile তৈরি করব না, বরং profile null রেখে safe থাকব
+        if (!p && profiles.length > 0) {
           let referredByPartnerId = null;
           try { referredByPartnerId = sessionStorage.getItem("vos_ref_partner") || null; } catch {}
           const newProfile = {
