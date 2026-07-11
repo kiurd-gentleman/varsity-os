@@ -194,6 +194,7 @@ export const COLLECTIONS = {
   settings:      "settings",
   activityLog:   "activityLog",
   aggregators:   "aggregators",
+  universityAggregators: "universityAggregators",
 };
 
 export const DEFAULT_SETTINGS = {
