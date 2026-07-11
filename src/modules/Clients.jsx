@@ -1,5 +1,5 @@
 // VarsityOS · Client Management
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import { useAuth } from "../contexts/AuthContext";
 import { THEMES, mkInp, mkBtn, mkCard } from "../lib/theme";
 import { getAll, getWhere, add, update, archive, logActivity } from "../lib/firestore-helpers";
@@ -124,8 +124,8 @@ function ClientDetail({ themeKey, client, setOpen, team, branches, allTasks, agg
   const [addDept, setAddDept] = useState("Marketing");
   const DEPARTMENTS = ["Marketing","Sales","Counselor","Admission","Visa","Documentation","Other"];
 
-  // 🏛️ AGGREGATOR ASSIGNMENT ENGINE — Aggregator এখন Application-এর property (Client/University এর না)।
-  const [lastLockedUniversity, setLastLockedUniversity] = useState(client.university || "");
+  // এই ref দিয়ে বোঝা হবে "শেষবার কোন university এর জন্য lock করা হয়েছিল"
+  const initialUniversityRef = useRef(client.university||"");
 
   const findOrCreateApplication = async (uniName, country) => {
     const apps = await getWhere(COLLECTIONS.applications, "clientId", client.id);
@@ -140,8 +140,11 @@ function ClientDetail({ themeKey, client, setOpen, team, branches, allTasks, agg
     return appDoc;
   };
 
+  // নতুন university সেট হলে (initial assignment) — university-wide current default snapshot করে lock।
+  // 🔧 আসল guard: applicationId আগে থেকে থাকলে এবং university না বদলালে — কিছুই করব না
   const lockAggregatorForUniversity = async (uniName) => {
-    if (!uniName || uniName === lastLockedUniversity) return;
+    if (!uniName) return;
+    if (local.applicationId && uniName === initialUniversityRef.current) return;
     const appDoc = await findOrCreateApplication(uniName, local.country);
     // 🔧 case-insensitive + trim matching — সামান্য বানান/space পার্থক্যেও যেন university খুঁজে পায়
     const allMaps = await getAll(COLLECTIONS.universityAggregators);
@@ -152,7 +155,7 @@ function ClientDetail({ themeKey, client, setOpen, team, branches, allTasks, agg
     const patch = { assignedAggregatorId:newAggId, assignedAggregatorName:newAggName, aggregatorAssignedAt: nowISO(), applicationId: appDoc.id };
     await update(COLLECTIONS.clients, client.id, patch);
     setLocal(p=>({ ...p, ...patch }));
-    setLastLockedUniversity(uniName);
+    initialUniversityRef.current = uniName;
     if (newAggId) {
       await add(COLLECTIONS.universityAggregatorHistory, {
         applicationId: appDoc.id, university: uniName,
