@@ -1,9 +1,9 @@
 // VarsityOS · Central Settings Module
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useAuth } from "../contexts/AuthContext";
 import { THEMES, mkInp, mkBtn, mkCard } from "../lib/theme";
-import { saveSettings } from "../lib/firestore-helpers";
-import { ROLES } from "../lib/datamodel";
+import { saveSettings, getAll, update, add, logActivity } from "../lib/firestore-helpers";
+import { ROLES, COLLECTIONS, nowISO, fmtDateTime } from "../lib/datamodel";
 
 const PERM_LABELS = {
   dashboard:"Dashboard দেখা", leads:"Leads", clients:"Client", tasks:"Task", team:"Team",
@@ -55,10 +55,12 @@ export default function Settings({ themeKey }) {
         {canManageRoles && <button style={T(tab==="permissions")} onClick={()=>setTab("permissions")}>🔐 Permissions</button>}
         <button style={T(tab==="lists",C.orange)} onClick={()=>setTab("lists")}>📋 Lists</button>
         <button style={T(tab==="widgets",C.purple)} onClick={()=>setTab("widgets")}>🎛️ Dashboard Widgets</button>
+        <button style={T(tab==="unimap","#8B5CF6")} onClick={()=>setTab("unimap")}>🏛️ University-Aggregator</button>
       </div>
       {tab==="permissions" && canManageRoles && <PermissionsTab themeKey={themeKey} settings={settings} setSettings={setSettings}/>}
       {tab==="lists" && <ListsTab themeKey={themeKey} settings={settings} setSettings={setSettings}/>}
       {tab==="widgets" && <WidgetsTab themeKey={themeKey} settings={settings} setSettings={setSettings}/>}
+      {tab==="unimap" && <UniversityAggregatorTab themeKey={themeKey} settings={settings}/>}
     </div>
   );
 }
@@ -197,6 +199,103 @@ function WidgetsTab({ themeKey, settings, setSettings }) {
           </div>
         ))}
       </div>
+    </div>
+  );
+}
+
+function UniversityAggregatorTab({ themeKey, settings }) {
+  const C = THEMES[themeKey];
+  const inp = mkInp(C); const btn = mkBtn(C); const card = mkCard(C);
+  const { profile } = useAuth();
+
+  const [loading, setLoading] = useState(true);
+  const [universities, setUniversities] = useState([]);
+  const [aggregators, setAggregators] = useState([]);
+  const [uniMap, setUniMap] = useState({});
+  const [toast, setToast] = useState(null);
+  const [expandedHistory, setExpandedHistory] = useState(null);
+  const showToast = (msg) => { setToast(msg); setTimeout(()=>setToast(null),2500); };
+
+  const reload = async () => {
+    const [courses, aggs, maps] = await Promise.all([
+      getAll(COLLECTIONS.courses), getAll(COLLECTIONS.aggregators), getAll(COLLECTIONS.universityAggregators),
+    ]);
+    const seen = new Map();
+    courses.filter(c=>!c.archived).forEach(c => {
+      if (!c.university) return;
+      const key = c.university.trim();
+      if (!seen.has(key)) seen.set(key, { university: key, country: c.country || "Other" });
+    });
+    setUniversities(Array.from(seen.values()).sort((a,b)=>a.university.localeCompare(b.university)));
+    setAggregators(aggs.filter(a=>!a.archived));
+    const mapByUni = {};
+    maps.forEach(m => { mapByUni[m.university] = m; });
+    setUniMap(mapByUni);
+    setLoading(false);
+  };
+  useEffect(()=>{ reload(); }, []);
+
+  const switchAggregator = async (uniName, country, newAggId) => {
+    const newAgg = aggregators.find(a=>a.id===newAggId);
+    const existing = uniMap[uniName];
+    const historyEntry = { aggregatorId: newAggId||null, aggregatorName: newAgg?.name||"— কেউ না —", changedBy: profile?.name, changedAt: nowISO() };
+    if (existing) {
+      const history = [...(existing.history||[]), historyEntry];
+      await update(COLLECTIONS.universityAggregators, existing.id, {
+        currentAggregatorId: newAggId||null, currentAggregatorName: newAgg?.name||null, history,
+      });
+      setUniMap(p=>({ ...p, [uniName]: { ...existing, currentAggregatorId:newAggId||null, currentAggregatorName:newAgg?.name||null, history } }));
+    } else {
+      const saved = await add(COLLECTIONS.universityAggregators, {
+        university: uniName, country, currentAggregatorId: newAggId||null, currentAggregatorName: newAgg?.name||null,
+        history: [historyEntry],
+      });
+      setUniMap(p=>({ ...p, [uniName]: { id:saved.id, university:uniName, country, currentAggregatorId:newAggId||null, currentAggregatorName:newAgg?.name||null, history:[historyEntry] } }));
+    }
+    await logActivity(profile?.id, profile?.name, "University-Aggregator switch", `${uniName} → ${newAgg?.name||"কেউ না"}`);
+    showToast(`✅ ${uniName} → ${newAgg?.name||"কেউ না"}`);
+  };
+
+  const grouped = {};
+  universities.forEach(u => { (grouped[u.country] = grouped[u.country]||[]).push(u); });
+
+  if (loading) return <div style={{ color:C.muted, textAlign:"center", padding:30 }}>লোড হচ্ছে...</div>;
+
+  return (
+    <div>
+      {toast && <div style={{ position:"fixed", top:70, right:16, zIndex:9999, background:"#8B5CF6", color:"#fff", borderRadius:10, padding:"11px 18px", fontWeight:700, fontSize:13 }}>{toast}</div>}
+      <div style={{ fontSize:11, color:C.muted, marginBottom:14 }}>Course Finder এ যোগ করা সব University এখানে স্বয়ংক্রিয়ভাবে আসবে। পাশে Aggregator নির্বাচন করলেই সেটা "switch" হিসেবে সক্রিয় হবে।</div>
+      {universities.length===0 && <div style={{ ...card({ padding:30, textAlign:"center", color:C.muted }) }}>Course Finder এ এখনো কোনো University যোগ করা হয়নি।</div>}
+      {Object.entries(grouped).map(([country, unis])=>(
+        <div key={country} style={{ ...card({ padding:16, marginBottom:14 }) }}>
+          <div style={{ fontWeight:800, fontSize:14, marginBottom:12, color:C.accent2 }}>🌍 {country} ({unis.length})</div>
+          <div style={{ display:"flex", flexDirection:"column", gap:8 }}>
+            {unis.map(u=>{
+              const mapDoc = uniMap[u.university];
+              const hasHistory = mapDoc?.history?.length > 0;
+              return (
+                <div key={u.university} style={{ background:C.card2, borderRadius:8, padding:"10px 12px" }}>
+                  <div style={{ display:"flex", gap:8, alignItems:"center", flexWrap:"wrap" }}>
+                    <span style={{ flex:1, fontSize:13, fontWeight:600, minWidth:140 }}>{u.university}</span>
+                    <select value={mapDoc?.currentAggregatorId||""} onChange={e=>switchAggregator(u.university, u.country, e.target.value)} style={inp({ width:170 })}>
+                      <option value="">— কেউ না —</option>
+                      {aggregators.map(a=><option key={a.id} value={a.id}>{a.name}</option>)}
+                    </select>
+                    {hasHistory && <button onClick={()=>setExpandedHistory(expandedHistory===u.university?null:u.university)} style={btn("#8B5CF6",false,true)}>📜 History ({mapDoc.history.length})</button>}
+                  </div>
+                  {expandedHistory===u.university && (
+                    <div style={{ marginTop:8, borderTop:`1px solid ${C.border}`, paddingTop:8 }}>
+                      {mapDoc.history.slice().reverse().map((h,i)=>(
+                        <div key={i} style={{ fontSize:10, color:C.muted, padding:"3px 0" }}>{h.aggregatorName} — {h.changedBy} · {fmtDateTime(h.changedAt)}</div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      ))}
     </div>
   );
 }
