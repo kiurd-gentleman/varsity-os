@@ -116,6 +116,32 @@ function AggregatorDetail({ themeKey, company, setOpen, reload, profile, linkedL
   const CONTACT_BLANK = { name:"", email:"", phone:"", gender:"Male", location:"", position:"", whatsappGroup:false, platform:"Email", comment:"" };
   const [contactForm, setContactForm] = useState(CONTACT_BLANK);
 
+  const [showLoginForm, setShowLoginForm] = useState(false);
+  const [editLoginId, setEditLoginId] = useState(null);
+  const [showLoginPw, setShowLoginPw] = useState({});
+  const LOGIN_BLANK = { name:"", position:"", phone:"", email:"", portalEmail:"", portalPassword:"", isAdmin:false };
+  const [loginForm, setLoginForm] = useState(LOGIN_BLANK);
+
+  const saveTeamLogin = async () => {
+    if (!loginForm.name.trim()) { showToast("নাম দিন","err"); return; }
+    let teamLogins;
+    if (editLoginId) {
+      teamLogins = (local.teamLogins||[]).map(l => l.id===editLoginId ? { ...loginForm, id:editLoginId } : l);
+    } else {
+      teamLogins = [...(local.teamLogins||[]), { ...loginForm, id: Date.now().toString(36), addedBy:profile?.name, addedAt:nowISO() }];
+    }
+    await update(COLLECTIONS.aggregators, local.id, { teamLogins });
+    setLocal(p=>({ ...p, teamLogins }));
+    setShowLoginForm(false); setEditLoginId(null); setLoginForm(LOGIN_BLANK);
+    showToast("✅ Team Login সংরক্ষণ হয়েছে");
+  };
+  const removeTeamLogin = async (id) => {
+    const teamLogins = (local.teamLogins||[]).filter(l=>l.id!==id);
+    await update(COLLECTIONS.aggregators, local.id, { teamLogins });
+    setLocal(p=>({ ...p, teamLogins }));
+  };
+  const startEditLogin = (l) => { setLoginForm(l); setEditLoginId(l.id); setShowLoginForm(true); };
+
   const saveCred = async () => {
     const history = [...(local.credentialHistory||[]), { changedBy:profile?.name, changedAt:nowISO(), note:"Portal credential আপডেট হয়েছে" }];
     const patch = { ...credForm, credentialHistory: history };
@@ -205,6 +231,56 @@ function AggregatorDetail({ themeKey, company, setOpen, reload, profile, linkedL
             )}
           </div>
         )}
+      </div>
+
+      <div style={{ ...card({ padding:16, marginBottom:14 }) }}>
+        <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:10 }}>
+          <div style={{ fontWeight:700, fontSize:13 }}>👥 আমাদের Team Login ({(local.teamLogins||[]).length})</div>
+          <button onClick={()=>{ setLoginForm(LOGIN_BLANK); setEditLoginId(null); setShowLoginForm(!showLoginForm); }} style={btn(C.accent2, showLoginForm)}>+ যোগ করুন</button>
+        </div>
+        <div style={{ fontSize:11, color:C.muted, marginBottom:10 }}>এই company যাদের পোর্টাল credential দিয়েছে (counselor সহ) — Aggregator যেন সহজে চিনতে ও যোগাযোগ করতে পারে।</div>
+
+        {showLoginForm && (
+          <div style={{ background:C.card2, borderRadius:10, padding:14, marginBottom:12 }}>
+            <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fit,minmax(130px,1fr))", gap:8, marginBottom:10 }}>
+              <div><div style={{ fontSize:10, color:C.muted, marginBottom:2 }}>নাম *</div><input value={loginForm.name} onChange={e=>setLoginForm(p=>({...p,name:e.target.value}))} style={inp()}/></div>
+              <div><div style={{ fontSize:10, color:C.muted, marginBottom:2 }}>পদবি</div><input value={loginForm.position} onChange={e=>setLoginForm(p=>({...p,position:e.target.value}))} placeholder="Counselor / Admission..." style={inp()}/></div>
+              <div><div style={{ fontSize:10, color:C.muted, marginBottom:2 }}>ফোন</div><input value={loginForm.phone} onChange={e=>setLoginForm(p=>({...p,phone:e.target.value}))} style={inp()}/></div>
+              <div><div style={{ fontSize:10, color:C.muted, marginBottom:2 }}>ইমেইল</div><input value={loginForm.email} onChange={e=>setLoginForm(p=>({...p,email:e.target.value}))} style={inp()}/></div>
+              <div><div style={{ fontSize:10, color:C.muted, marginBottom:2 }}>Portal Login Email</div><input value={loginForm.portalEmail} onChange={e=>setLoginForm(p=>({...p,portalEmail:e.target.value}))} style={inp()}/></div>
+              <div><div style={{ fontSize:10, color:C.muted, marginBottom:2 }}>Portal Password</div><input value={loginForm.portalPassword} onChange={e=>setLoginForm(p=>({...p,portalPassword:e.target.value}))} style={inp()}/></div>
+            </div>
+            <label style={{ display:"flex", gap:6, alignItems:"center", cursor:"pointer", fontSize:12, marginBottom:10 }}><input type="checkbox" checked={loginForm.isAdmin} onChange={e=>setLoginForm(p=>({...p,isAdmin:e.target.checked}))}/> ⭐ Admin-level (commission sheet + সব তথ্য দেখতে পায়)</label>
+            <div style={{ display:"flex", gap:8 }}>
+              <button onClick={saveTeamLogin} style={btn(C.accent,true)}>✅ Save</button>
+              <button onClick={()=>{ setShowLoginForm(false); setEditLoginId(null); }} style={btn(C.muted)}>বাতিল</button>
+            </div>
+          </div>
+        )}
+
+        <div style={{ display:"flex", flexDirection:"column", gap:8 }}>
+          {(local.teamLogins||[]).map(l=>(
+            <div key={l.id} style={{ background:C.card2, borderRadius:8, padding:12 }}>
+              <div style={{ display:"flex", justifyContent:"space-between", flexWrap:"wrap", gap:8 }}>
+                <div style={{ flex:1, minWidth:140 }}>
+                  <div style={{ fontWeight:700, fontSize:13 }}>{l.name} {l.isAdmin && <span style={{ fontSize:9, color:C.yellow, background:`${C.yellow}18`, borderRadius:5, padding:"1px 6px", marginLeft:4 }}>⭐ Admin</span>}</div>
+                  <div style={{ fontSize:11, color:C.muted, marginTop:2 }}>{l.position||"—"}</div>
+                  <div style={{ fontSize:11, color:C.muted, marginTop:3 }}>Portal: {l.portalEmail||"—"} {l.portalEmail && (
+                    <>· {showLoginPw[l.id]?l.portalPassword:"••••••"} <button onClick={()=>setShowLoginPw(p=>({...p,[l.id]:!p[l.id]}))} style={{ background:"none", border:"none", cursor:"pointer" }}>{showLoginPw[l.id]?"🙈":"👁️"}</button></>
+                  )}</div>
+                </div>
+                <div style={{ display:"flex", gap:6, alignItems:"center" }}>
+                  {l.phone && <a href={`tel:${l.phone}`} style={{ textDecoration:"none", fontSize:15 }}>📞</a>}
+                  {l.phone && <a href={`https://wa.me/${l.phone.replace(/\D/g,"")}`} target="_blank" rel="noreferrer" style={{ textDecoration:"none", fontSize:15 }}>💬</a>}
+                  {l.email && <a href={`mailto:${l.email}`} style={{ textDecoration:"none", fontSize:15 }}>✉️</a>}
+                  <button onClick={()=>startEditLogin(l)} style={btn(C.yellow,false,true)}>✏️</button>
+                  <button onClick={()=>removeTeamLogin(l.id)} style={btn(C.red,false,true)}>✕</button>
+                </div>
+              </div>
+            </div>
+          ))}
+          {(local.teamLogins||[]).length===0 && <div style={{ fontSize:12, color:C.muted, textAlign:"center", padding:12 }}>কোনো Team Login যোগ করা হয়নি।</div>}
+        </div>
       </div>
 
       <div style={{ ...card({ padding:16, marginBottom:14 }) }}>
