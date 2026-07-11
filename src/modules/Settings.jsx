@@ -13,7 +13,7 @@ const PERM_LABELS = {
   appointments:"Appointment", payments:"Payments", accounts:"Accounts", chat:"Chat", blog:"Blog",
   settings:"Settings (এই পেজ)", seeAllBranches:"সব Branch দেখা", manageSalary:"Salary ব্যবস্থাপনা",
   manageCommission:"Commission ব্যবস্থাপনা", approveDocuments:"Document Approve", manageRoles:"Role/Permission বদল",
-  viewAgreements:"Agreement দেখা", seeReferralStatus:"Referral Student এর Status দেখা", manageAggregators:"Aggregator ব্যবস্থাপনা",
+  viewAgreements:"Agreement দেখা", seeReferralStatus:"Referral Student এর Status দেখা", manageAggregators:"Aggregator ব্যবস্থাপনা", viewCommissionSheet:"Commission Sheet দেখা",
 };
 const PERM_KEYS = Object.keys(PERM_LABELS);
 
