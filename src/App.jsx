@@ -7,6 +7,7 @@ import AppLayout from "./layout/AppLayout";
 import Dashboard from "./modules/Dashboard";
 import StudentDashboard from "./modules/StudentDashboard";
 import PartnerDashboard from "./modules/PartnerDashboard";
+import AggregatorDashboard from "./modules/AggregatorDashboard";
 import Leads from "./modules/Leads";
 import Tasks from "./modules/Tasks";
 import Clients from "./modules/Clients";
@@ -57,13 +58,14 @@ const MODULE_INFO = {
 
 function Dashboards({ themeKey, setThemeKey }) {
   const [active, setActive] = useState("dashboard");
-  const { isStudent, isPartner } = useAuth();
+  const { isStudent, isPartner, isAggregator } = useAuth();
 
   return (
     <AppLayout themeKey={themeKey} setThemeKey={setThemeKey} active={active} setActive={setActive}>
       {active==="dashboard" && (
         isStudent ? <StudentDashboard themeKey={themeKey} setActive={setActive} />
         : isPartner ? <PartnerDashboard themeKey={themeKey} />
+        : isAggregator ? <AggregatorDashboard themeKey={themeKey} />
         : <Dashboard themeKey={themeKey} />
       )}
       {active==="leads" && <Leads themeKey={themeKey} />}
