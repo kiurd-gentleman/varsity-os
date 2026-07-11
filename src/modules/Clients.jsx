@@ -2,7 +2,7 @@
 import { useState, useEffect, useMemo } from "react";
 import { useAuth } from "../contexts/AuthContext";
 import { THEMES, mkInp, mkBtn, mkCard } from "../lib/theme";
-import { getAll, add, update, archive, logActivity } from "../lib/firestore-helpers";
+import { getAll, getWhere, add, update, archive, logActivity } from "../lib/firestore-helpers";
 import {
   COLLECTIONS, APPLICATION_STAGES, VISA_STAGES,
   DEFAULT_APP_DOCS, DEFAULT_VISA_DOCS, COUNTRIES,
@@ -20,6 +20,7 @@ export default function Clients({ themeKey }) {
   const [team, setTeam] = useState([]);
   const [branches, setBranches] = useState([]);
   const [allTasks, setAllTasks] = useState([]);
+  const [aggregators, setAggregators] = useState([]);
   const [open, setOpen] = useState(null);
   const [search, setSearch] = useState("");
   const [toast, setToast] = useState(null);
@@ -27,13 +28,14 @@ export default function Clients({ themeKey }) {
   const showToast = (msg,type="ok") => { setToast({msg,type}); setTimeout(()=>setToast(null),3000); };
 
   const reload = async () => {
-    const [cl, pf, br, tk] = await Promise.all([
-      getAll(COLLECTIONS.clients), getAll(COLLECTIONS.profiles), getAll(COLLECTIONS.branches), getAll(COLLECTIONS.tasks),
+    const [cl, pf, br, tk, ag] = await Promise.all([
+      getAll(COLLECTIONS.clients), getAll(COLLECTIONS.profiles), getAll(COLLECTIONS.branches), getAll(COLLECTIONS.tasks), getAll(COLLECTIONS.aggregators),
     ]);
     setClients(cl.filter(c=>!c.archived));
     setTeam(pf.filter(p=>p.role!=="student"));
     setBranches(br.filter(b=>!b.archived));
     setAllTasks(tk.filter(t=>!t.archived));
+    setAggregators(ag);
     setLoading(false);
   };
   useEffect(()=>{ reload(); }, []);
@@ -53,7 +55,7 @@ export default function Clients({ themeKey }) {
   if (loading) return <div style={{ color:C.muted, textAlign:"center", padding:40 }}>🎓 Clients load হচ্ছে...</div>;
 
   if (open) return (
-    <ClientDetail themeKey={themeKey} client={open} setOpen={setOpen} team={team} branches={branches} allTasks={allTasks}
+    <ClientDetail themeKey={themeKey} client={open} setOpen={setOpen} team={team} branches={branches} allTasks={allTasks} aggregators={aggregators}
       profile={profile} canApprove={can("approveDocuments")} isStudent={isStudent} isAdmin={isAdmin}
       reload={reload} cName={cName} bName={bName} showToast={showToast}/>
   );
@@ -101,7 +103,7 @@ export default function Clients({ themeKey }) {
   );
 }
 
-function ClientDetail({ themeKey, client, setOpen, team, branches, allTasks, profile, canApprove, isStudent, isAdmin, reload, cName, bName, showToast }) {
+function ClientDetail({ themeKey, client, setOpen, team, branches, allTasks, aggregators, profile, canApprove, isStudent, isAdmin, reload, cName, bName, showToast }) {
   const C = THEMES[themeKey];
   const inp = mkInp(C); const btn = mkBtn(C); const card = mkCard(C);
 
@@ -121,6 +123,69 @@ function ClientDetail({ themeKey, client, setOpen, team, branches, allTasks, pro
   const [addMemberId, setAddMemberId] = useState("");
   const [addDept, setAddDept] = useState("Marketing");
   const DEPARTMENTS = ["Marketing","Sales","Counselor","Admission","Visa","Documentation","Other"];
+
+  // 🏛️ AGGREGATOR ASSIGNMENT ENGINE — Aggregator এখন Application-এর property (Client/University এর না)।
+  const [lastLockedUniversity, setLastLockedUniversity] = useState(client.university || "");
+
+  const findOrCreateApplication = async (uniName, country) => {
+    const apps = await getWhere(COLLECTIONS.applications, "clientId", client.id);
+    let appDoc = apps.find(a => a.university === uniName);
+    if (!appDoc) {
+      const saved = await add(COLLECTIONS.applications, {
+        clientId: client.id, clientName: client.name, university: uniName, country: country||local.country,
+        applicationStage: local.applicationStage||0, assignedAggregatorId:null, assignedAggregatorName:null,
+      });
+      appDoc = { id: saved.id, clientId: client.id, university: uniName, country: country||local.country, assignedAggregatorId:null, assignedAggregatorName:null };
+    }
+    return appDoc;
+  };
+
+  const lockAggregatorForUniversity = async (uniName) => {
+    if (!uniName || uniName === lastLockedUniversity) return;
+    const appDoc = await findOrCreateApplication(uniName, local.country);
+    const maps = await getWhere(COLLECTIONS.universityAggregators, "university", uniName);
+    const mapDoc = maps[0];
+    const newAggId = mapDoc?.currentAggregatorId || null;
+    const newAggName = mapDoc?.currentAggregatorName || null;
+    await update(COLLECTIONS.applications, appDoc.id, { assignedAggregatorId:newAggId, assignedAggregatorName:newAggName });
+    const patch = { assignedAggregatorId:newAggId, assignedAggregatorName:newAggName, aggregatorAssignedAt: nowISO(), applicationId: appDoc.id };
+    await update(COLLECTIONS.clients, client.id, patch);
+    setLocal(p=>({ ...p, ...patch }));
+    setLastLockedUniversity(uniName);
+    if (newAggId) {
+      await add(COLLECTIONS.universityAggregatorHistory, {
+        applicationId: appDoc.id, university: uniName,
+        previousAggregatorId: null, previousAggregatorName: null,
+        newAggregatorId: newAggId, newAggregatorName: newAggName, changedBy: profile?.name,
+      });
+      showToast(`🏛️ Aggregator locked: ${newAggName}`);
+    }
+  };
+
+  const overrideAggregator = async (newAggId) => {
+    const newAgg = aggregators.find(a=>a.id===newAggId);
+    if (!local.applicationId) { showToast("⚠️ প্রথমে University সেট করুন","err"); return; }
+    const prevId = local.assignedAggregatorId, prevName = local.assignedAggregatorName;
+    await update(COLLECTIONS.applications, local.applicationId, { assignedAggregatorId:newAggId||null, assignedAggregatorName:newAgg?.name||null });
+    const patch = { assignedAggregatorId:newAggId||null, assignedAggregatorName:newAgg?.name||null, aggregatorAssignedAt: nowISO() };
+    await update(COLLECTIONS.clients, client.id, patch);
+    setLocal(p=>({ ...p, ...patch }));
+    await add(COLLECTIONS.universityAggregatorHistory, {
+      applicationId: local.applicationId, university: local.university,
+      previousAggregatorId: prevId||null, previousAggregatorName: prevName||null,
+      newAggregatorId: newAggId||null, newAggregatorName: newAgg?.name||null, changedBy: profile?.name,
+    });
+    showToast("🔓 Aggregator reassign (unlock) করা হয়েছে — শুধু এই student এর এই application এ");
+  };
+
+  const [appHistoryOpen, setAppHistoryOpen] = useState(false);
+  const [appHistoryEntries, setAppHistoryEntries] = useState([]);
+  const openAppHistory = async () => {
+    if (!local.applicationId) return;
+    setAppHistoryOpen(true);
+    const entries = await getWhere(COLLECTIONS.universityAggregatorHistory, "applicationId", local.applicationId);
+    setAppHistoryEntries(entries.sort((a,b)=> new Date(b.createdAt)-new Date(a.createdAt)));
+  };
 
   const addTeamMember = async () => {
     if (!addMemberId) return;
@@ -152,6 +217,7 @@ function ClientDetail({ themeKey, client, setOpen, team, branches, allTasks, pro
     const next = { ...local, ...patch };
     setLocal(next);
     await update(COLLECTIONS.clients, client.id, patch);
+    if (patch.university) await lockAggregatorForUniversity(patch.university);
   };
 
   const setAppDocs = async (docs) => { setLocal(p=>({...p, appDocs:docs})); await update(COLLECTIONS.clients, client.id, { appDocs:docs }); };
@@ -231,6 +297,46 @@ function ClientDetail({ themeKey, client, setOpen, team, branches, allTasks, pro
               📋 উৎস: {local.branchSource==="utm"?"🎯 UTM Campaign Link":local.branchSource==="geo-suggested"?"📍 Location-based (suggested)":local.branchSource==="manual"?"✋ Student নিজে নির্বাচন করেছেন":local.branchSource}
             </div>
           )}
+          {isAdmin && (
+            <div style={{ marginTop:10, display:"flex", gap:8, alignItems:"flex-end", flexWrap:"wrap" }}>
+              <div>
+                <div style={{ fontSize:10, color:C.muted, marginBottom:3 }}>🔓 Unlock/Reassign (Aggregator offer দিতে ব্যর্থ হলে — শুধু এই student):</div>
+                <select value={local.assignedAggregatorId||""} onChange={e=>overrideAggregator(e.target.value)} style={inp({ width:180 })}>
+                  <option value="">— কেউ না —</option>
+                  {aggregators.map(a=><option key={a.id} value={a.id}>{a.name}</option>)}
+                </select>
+              </div>
+              {local.applicationId && <button onClick={openAppHistory} style={btn("#8B5CF6",false,true)}>📜 History</button>}
+            </div>
+          )}
+        </div>
+      )}
+
+      {appHistoryOpen && (
+        <div onClick={()=>setAppHistoryOpen(false)} style={{ position:"fixed", inset:0, zIndex:9999, background:"rgba(0,0,0,0.7)", display:"flex", alignItems:"center", justifyContent:"center", padding:16 }}>
+          <div onClick={e=>e.stopPropagation()} style={{ ...card({ padding:20, width:"100%", maxWidth:400, maxHeight:"70vh", overflowY:"auto", border:"1px solid #8B5CF6" }) }}>
+            <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:6 }}>
+              <div style={{ fontWeight:800, fontSize:15 }}>📜 Aggregator History</div>
+              <button onClick={()=>setAppHistoryOpen(false)} style={{ background:C.red, color:"#fff", border:"none", borderRadius:"50%", width:24, height:24, cursor:"pointer" }}>✕</button>
+            </div>
+            <div style={{ fontSize:12, color:C.muted, marginBottom:14 }}>{local.name} · {local.university}</div>
+            {appHistoryEntries.length===0 ? (
+              <div style={{ textAlign:"center", color:C.muted, padding:20 }}>এখনো কোনো পরিবর্তন হয়নি।</div>
+            ) : (
+              <div style={{ display:"flex", flexDirection:"column", gap:10 }}>
+                {appHistoryEntries.map((h,i)=>(
+                  <div key={h.id||i} style={{ background:C.card2, borderRadius:8, padding:"10px 12px", borderLeft:"3px solid #8B5CF6" }}>
+                    <div style={{ fontSize:12 }}>
+                      <span style={{ color:C.muted }}>{h.previousAggregatorName||"— কেউ না —"}</span>
+                      <span style={{ margin:"0 6px", color:C.muted }}>→</span>
+                      <span style={{ fontWeight:700, color:"#8B5CF6" }}>{h.newAggregatorName||"— কেউ না —"}</span>
+                    </div>
+                    <div style={{ fontSize:10, color:C.muted, marginTop:4 }}>{h.changedBy} · {fmtDateTime(h.createdAt)}</div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
       )}
 
