@@ -6,7 +6,7 @@ import { useState, useEffect, useRef, useMemo } from "react";
 import * as XLSX from "xlsx";
 import { useAuth } from "../contexts/AuthContext";
 import { THEMES, mkInp, mkBtn, mkCard } from "../lib/theme";
-import { getAll, add, update, archive, logActivity } from "../lib/firestore-helpers";
+import { getAll, add, update, archive, logActivity, getWhere } from "../lib/firestore-helpers";
 import { COLLECTIONS, COUNTRIES, DEFAULT_APP_DOCS, DEFAULT_VISA_DOCS, uid, nowISO, fmtDate } from "../lib/datamodel";
 
 const QUICK_FILTERS = ["Scholarship Available","Russell Group (UK)","Co-op & Internships","High Job Demand","Low Tuition Deposit","No Interview Required","STEM Programs","Affordable"];
@@ -571,7 +571,13 @@ function ApplyNowModal({ C, inp, btn, card, course, team, branches, profile, isS
     setSaving(true);
     try {
       if (isStudent) {
-        await add(COLLECTIONS.clients, {
+        // 🏛️ AGGREGATOR ASSIGNMENT ENGINE — Application তৈরি করে তার উপর aggregator lock (Client এ শুধু cache)
+        let assignedAggregatorId = null, assignedAggregatorName = null;
+        try {
+          const maps = await getWhere(COLLECTIONS.universityAggregators, "university", course.university);
+          if (maps[0]) { assignedAggregatorId = maps[0].currentAggregatorId || null; assignedAggregatorName = maps[0].currentAggregatorName || null; }
+        } catch {}
+        const savedClient = await add(COLLECTIONS.clients, {
           name: name.trim(), phone: phone.trim(), email: email.trim() || profile?.email,
           country: course.country, course: course.course, university: course.university,
           counselorId: counselorId || null, branchId, branchSource: branchSource || "manual",
@@ -580,8 +586,23 @@ function ApplyNowModal({ C, inp, btn, card, course, team, branches, profile, isS
           applicationStage:0, visaStage:0, chat:[], notes:[], tasks:[],
           referredByPartnerId: profile?.referredByPartnerId || null,
           partnerConfirmed: profile?.referredByPartnerId ? false : null,
+          assignedAggregatorId, assignedAggregatorName, aggregatorAssignedAt: assignedAggregatorId?nowISO():null,
           fromCourseFinder:true, createdBy: profile?.name || "Course Finder",
         });
+        try {
+          const savedApp = await add(COLLECTIONS.applications, {
+            clientId: savedClient.id, clientName: name.trim(), university: course.university, country: course.country,
+            applicationStage: 0, assignedAggregatorId, assignedAggregatorName,
+          });
+          await update(COLLECTIONS.clients, savedClient.id, { applicationId: savedApp.id });
+          if (assignedAggregatorId) {
+            await add(COLLECTIONS.universityAggregatorHistory, {
+              applicationId: savedApp.id, university: course.university,
+              previousAggregatorId: null, previousAggregatorName: null,
+              newAggregatorId: assignedAggregatorId, newAggregatorName: assignedAggregatorName, changedBy: "System (Apply Now)",
+            });
+          }
+        } catch {}
         showToast("🎉 Application শুরু হয়েছে — আপনার Dashboard এ দেখুন!");
       } else {
         await add(COLLECTIONS.leads, {
