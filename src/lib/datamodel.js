@@ -198,8 +198,8 @@ export const COLLECTIONS = {
   universityAggregatorHistory: "universityAggregatorHistory",
   aggregatorCommissions: "aggregatorCommissions",
   documentVersions: "documentVersions",
-  communicationThreads: "communicationThreads", // Phase 2 — CommunicationService loop-member track
-  agreementTemplates: "agreementTemplates", // Phase 3 — Template Engine
+  communicationThreads: "communicationThreads", 
+  agreementTemplates: "agreementTemplates", 
 };
 
 export const DEFAULT_SETTINGS = {
@@ -225,6 +225,15 @@ export const DEFAULT_SETTINGS = {
     reminderDays: [30, 15, 7, 1],
     versionNeverOverwrite: true,
     requiresApproval: false,
+    accessControl: {
+      admin:          { viewOwnOnly:false, canDownload:true, canEdit:true,  canDelete:true  },
+      branch_manager: { viewOwnOnly:false, canDownload:true, canEdit:true,  canDelete:true  },
+      team_member:    { viewOwnOnly:false, canDownload:true, canEdit:false, canDelete:false },
+      intern:         { viewOwnOnly:true,  canDownload:true, canEdit:false, canDelete:false },
+      partner:        { viewOwnOnly:true,  canDownload:true, canEdit:false, canDelete:false },
+      aggregator:     { viewOwnOnly:true,  canDownload:true, canEdit:false, canDelete:false },
+      student:        { viewOwnOnly:true,  canDownload:true, canEdit:false, canDelete:false },
+    },
   },
   agreementCategories: ["Student","Agent","Partner","University","Vendor","Employee"],
   agreementTypes: ["Service Agreement","Commission Agreement","MOU","NDA","Employment Contract","Franchise Agreement"],
