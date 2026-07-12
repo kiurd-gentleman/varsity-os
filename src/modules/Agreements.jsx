@@ -10,8 +10,9 @@ import { saveVersion, getVersionHistory } from "../lib/versionControl";
 export default function Agreements({ themeKey }) {
   const C = THEMES[themeKey];
   const inp = mkInp(C); const btn = mkBtn(C); const card = mkCard(C);
-  const { profile, isAdmin, isBranchManager, can } = useAuth();
-  const canManage = isAdmin || isBranchManager || can("manageAgreements");
+  const { profile, isAdmin, isBranchManager, can, role, settings } = useAuth();
+  const accessControl = settings?.agreementConfig?.accessControl?.[role] || { viewOwnOnly:true, canDownload:true, canEdit:false, canDelete:false };
+  const canManage = isAdmin || isBranchManager || can("manageAgreements") || accessControl.canEdit;
 
   const [loading, setLoading] = useState(true);
   const [agreements, setAgreements] = useState([]);
@@ -49,18 +50,23 @@ export default function Agreements({ themeKey }) {
   };
   const daysToExpiry = (a) => a.expiryDate ? Math.ceil((new Date(a.expiryDate)-new Date())/86400000) : null;
 
-  const total = agreements.length;
-  const activeCount = agreements.filter(a=>derivedStatus(a)==="active").length;
-  const draftCount = agreements.filter(a=>derivedStatus(a)==="draft").length;
-  const expiredCount = agreements.filter(a=>derivedStatus(a)==="expired").length;
-  const expiringSoon = agreements.filter(a=>{ const d=daysToExpiry(a); return d!=null && d>=0 && d<=90 && derivedStatus(a)==="active"; }).length;
-  const thisMonthSigned = agreements.filter(a=>{
+  const myClientId = clients.find(c => c.email === profile?.email)?.id;
+  const visibleAgreements = accessControl.viewOwnOnly
+    ? agreements.filter(a => a.assignedToId === profile?.id || (myClientId && a.assignedToId === myClientId))
+    : agreements;
+
+  const total = visibleAgreements.length;
+  const activeCount = visibleAgreements.filter(a=>derivedStatus(a)==="active").length;
+  const draftCount = visibleAgreements.filter(a=>derivedStatus(a)==="draft").length;
+  const expiredCount = visibleAgreements.filter(a=>derivedStatus(a)==="expired").length;
+  const expiringSoon = visibleAgreements.filter(a=>{ const d=daysToExpiry(a); return d!=null && d>=0 && d<=90 && derivedStatus(a)==="active"; }).length;
+  const thisMonthSigned = visibleAgreements.filter(a=>{
     if (!a.createdAt) return false;
     const d = new Date(a.createdAt); const now = new Date();
     return d.getMonth()===now.getMonth() && d.getFullYear()===now.getFullYear();
   }).length;
 
-  const filtered = agreements.filter(a => {
+  const filtered = visibleAgreements.filter(a => {
     if (search.trim()) {
       const s = search.trim().toLowerCase();
       const hay = `${a.name} ${a.assignedToName} ${a.agreementNumber||""} ${a.category||""}`.toLowerCase();
@@ -138,7 +144,7 @@ export default function Agreements({ themeKey }) {
                     {st==="active"?"✅ Active":st==="expired"?"❌ Expired":"📝 Draft"}
                   </span>
                   <div style={{ display:"flex", gap:6 }}>
-                    {a.currentFileUrl && <a href={a.currentFileUrl} target="_blank" rel="noreferrer" style={{ ...btn(C.accent2,false,true), textDecoration:"none" }}>⬇</a>}
+                    {a.currentFileUrl && accessControl.canDownload && <a href={a.currentFileUrl} target="_blank" rel="noreferrer" style={{ ...btn(C.accent2,false,true), textDecoration:"none" }}>⬇</a>}
                     <button onClick={()=>setOpenMenuId(openMenuId===a.id?null:a.id)} style={btn(C.muted,false,true)}>⋮</button>
                   </div>
                 </div>
@@ -146,7 +152,7 @@ export default function Agreements({ themeKey }) {
               {openMenuId===a.id && (
                 <div style={{ marginTop:10, paddingTop:10, borderTop:`1px solid ${C.border}`, display:"flex", gap:8, flexWrap:"wrap" }}>
                   <button onClick={()=>openHistory(a.id)} style={btn(C.accent2,false,true)}>📜 Version History</button>
-                  {canManage && <button onClick={()=>archiveAgreement(a)} style={btn(C.red,false,true)}>🗑️ Archive</button>}
+                  {(canManage || accessControl.canDelete) && <button onClick={()=>archiveAgreement(a)} style={btn(C.red,false,true)}>🗑️ Archive</button>}
                 </div>
               )}
             </div>
@@ -196,6 +202,11 @@ function NewAgreementModal({ themeKey, templates, clients, profiles, profile, on
   const inp = mkInp(C); const btn = mkBtn(C); const card = mkCard(C);
 
   const [step, setStep] = useState(1);
+  const [mode, setMode] = useState("template");
+  const [uploadFile_, setUploadFile_] = useState(null);
+  const [directName, setDirectName] = useState("");
+  const [directCategory, setDirectCategory] = useState("Student");
+  const [directType, setDirectType] = useState("Service Agreement");
   const [templateId, setTemplateId] = useState("");
   const [assignedToType, setAssignedToType] = useState("Student");
   const [assignedToQuery, setAssignedToQuery] = useState("");
@@ -214,18 +225,39 @@ function NewAgreementModal({ themeKey, templates, clients, profiles, profile, on
   const searchResults = assignedToQuery.trim().length>0 ? searchPool.filter(p=>p.name.toLowerCase().includes(assignedToQuery.trim().toLowerCase())).slice(0,6) : [];
 
   const goToStep2 = () => {
-    if (!templateId) return;
+    if (mode === "template" && !templateId) return;
+    if (mode === "upload" && !directName.trim()) return;
     setStep(2);
   };
 
   const createAgreement = async () => {
     if (!assignedTo?.name && !assignedToQuery.trim()) { alert("Assigned To দিন"); return; }
-    if (!template) { alert("Template পাওয়া যাচ্ছে না, আবার চেষ্টা করুন।"); return; }
     setSaving(true);
     try {
       const finalAssignedName = assignedTo?.name || assignedToQuery.trim();
+
+      if (mode === "upload") {
+        if (!uploadFile_) { alert("একটা ফাইল নির্বাচন করুন"); setSaving(false); return; }
+        const uploaded = await uploadFile(`agreements/${Date.now()}`, uploadFile_);
+        const saved = await add(COLLECTIONS.agreements, {
+          name: `${directName.trim()} — ${finalAssignedName}`,
+          agreementNumber: `AGR-${Date.now().toString(36).toUpperCase()}`,
+          category: directCategory, type: directType, templateId: null,
+          assignedToType, assignedToId: assignedTo?.id||null, assignedToName: finalAssignedName,
+          status: "active", currentVersion: 1, currentFileUrl: uploaded.url,
+          filledData: null, effectiveDate: effectiveDate||null, expiryDate: expiryDate||null,
+          owner: profile?.name, createdBy: profile?.name,
+        });
+        await saveVersion(COLLECTIONS.agreements, saved.id, { fileUrl: uploaded.url }, profile?.name, "প্রাথমিক আপলোড (Version 1)");
+        await logActivity(profile?.id, profile?.name, "নতুন Agreement আপলোড", `${directName.trim()} — ${finalAssignedName}`);
+        onCreated();
+        setSaving(false);
+        return;
+      }
+
+      if (!template) { alert("Template পাওয়া যাচ্ছে না, আবার চেষ্টা করুন।"); setSaving(false); return; }
       const filled = fillTemplate(template.bodyText, placeholderData);
-      const blob = generateAgreementPDF(template.name, filled);
+      const blob = await generateAgreementPDF(template.name, filled);
       const file = new File([blob], `${template.name.replace(/\s+/g,"_")}_${finalAssignedName.replace(/\s+/g,"_")}.pdf`, { type:"application/pdf" });
       const uploaded = await uploadFile(`agreements/${Date.now()}`, file);
 
@@ -260,19 +292,42 @@ function NewAgreementModal({ themeKey, templates, clients, profiles, profile, on
 
         {step===1 && (
           <div>
-            <div style={{ fontSize:11, color:C.muted, marginBottom:6 }}>Template নির্বাচন করুন</div>
-            <select value={templateId} onChange={e=>setTemplateId(e.target.value)} style={inp({ marginBottom:14 })}>
-              <option value="">— নির্বাচন করুন —</option>
-              {templates.map(t=><option key={t.id} value={t.id}>{t.name} ({t.category})</option>)}
-            </select>
-            {templates.length===0 && <div style={{ fontSize:12, color:C.yellow, marginBottom:10 }}>⚠️ কোনো Template নেই। Settings → 📄 Agreement Templates এ গিয়ে একটা বানান।</div>}
-            <button onClick={goToStep2} disabled={!templateId} style={{ ...btn("#E91E63",true), width:"100%", opacity:templateId?1:0.5 }}>পরবর্তী ধাপ →</button>
+            <div style={{ display:"flex", gap:6, marginBottom:14 }}>
+              <button onClick={()=>setMode("template")} style={{ ...btn("#E91E63", mode==="template"), flex:1 }}>📄 Template ব্যবহার</button>
+              <button onClick={()=>setMode("upload")} style={{ ...btn("#E91E63", mode==="upload"), flex:1 }}>📥 সরাসরি Upload</button>
+            </div>
+
+            {mode==="template" ? (
+              <div>
+                <div style={{ fontSize:11, color:C.muted, marginBottom:6 }}>Template নির্বাচন করুন</div>
+                <select value={templateId} onChange={e=>setTemplateId(e.target.value)} style={inp({ marginBottom:14 })}>
+                  <option value="">— নির্বাচন করুন —</option>
+                  {templates.map(t=><option key={t.id} value={t.id}>{t.name} ({t.category})</option>)}
+                </select>
+                {templates.length===0 && <div style={{ fontSize:12, color:C.yellow, marginBottom:10 }}>⚠️ কোনো Template নেই। Settings → 📄 Agreement Templates এ গিয়ে একটা বানান।</div>}
+                <button onClick={goToStep2} disabled={!templateId} style={{ ...btn("#E91E63",true), width:"100%", opacity:templateId?1:0.5 }}>পরবর্তী ধাপ →</button>
+              </div>
+            ) : (
+              <div>
+                <div style={{ marginBottom:10 }}><div style={{ fontSize:10, color:C.muted, marginBottom:2 }}>Agreement নাম *</div><input value={directName} onChange={e=>setDirectName(e.target.value)} placeholder="যেমন: Partnership MOU 2026" style={inp()}/></div>
+                <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:8, marginBottom:10 }}>
+                  <div><div style={{ fontSize:10, color:C.muted, marginBottom:2 }}>Category</div><select value={directCategory} onChange={e=>setDirectCategory(e.target.value)} style={inp()}>{["Student","Agent","Partner","University","Vendor","Employee"].map(c=><option key={c}>{c}</option>)}</select></div>
+                  <div><div style={{ fontSize:10, color:C.muted, marginBottom:2 }}>Type</div><input value={directType} onChange={e=>setDirectType(e.target.value)} style={inp()}/></div>
+                </div>
+                <div style={{ marginBottom:14 }}>
+                  <div style={{ fontSize:10, color:C.muted, marginBottom:2 }}>PDF ফাইল নির্বাচন করুন *</div>
+                  <input type="file" accept=".pdf" onChange={e=>setUploadFile_(e.target.files[0])} style={inp()}/>
+                  {uploadFile_ && <div style={{ fontSize:11, color:C.green, marginTop:4 }}>✅ {uploadFile_.name}</div>}
+                </div>
+                <button onClick={goToStep2} disabled={!directName.trim()} style={{ ...btn("#E91E63",true), width:"100%", opacity:directName.trim()?1:0.5 }}>পরবর্তী ধাপ →</button>
+              </div>
+            )}
           </div>
         )}
 
-        {step===2 && template && (
+        {step===2 && (mode==="upload" || template) && (
           <div>
-            <div style={{ fontSize:12, color:C.muted, marginBottom:12 }}>Template: <b>{template.name}</b></div>
+            <div style={{ fontSize:12, color:C.muted, marginBottom:12 }}>{mode==="upload" ? <>📥 সরাসরি Upload: <b>{directName}</b></> : <>Template: <b>{template?.name}</b></>}</div>
 
             <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:8, marginBottom:10 }}>
               <div>
@@ -299,7 +354,7 @@ function NewAgreementModal({ themeKey, templates, clients, profiles, profile, on
               <div><div style={{ fontSize:10, color:C.muted, marginBottom:2 }}>Expiry Date</div><input type="date" value={expiryDate} onChange={e=>setExpiryDate(e.target.value)} style={inp()}/></div>
             </div>
 
-            {placeholders.length>0 && (
+            {mode==="template" && placeholders.length>0 && (
               <div style={{ marginBottom:14 }}>
                 <div style={{ fontSize:11, fontWeight:700, marginBottom:6 }}>Placeholder পূরণ করুন:</div>
                 <div style={{ display:"flex", flexDirection:"column", gap:8 }}>
