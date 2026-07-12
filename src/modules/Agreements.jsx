@@ -243,7 +243,8 @@ function NewAgreementModal({ themeKey, templates, clients, profiles, profile, on
         try {
           const fileRef = ref(storage, `agreements/${Date.now()}-${file.name}`);
           alert("৭খ) File reference তৈরি হয়েছে, এখন uploadBytes শুরু হবে (এখানেই সবচেয়ে বেশি সময় লাগতে পারে)...");
-          await uploadBytes(fileRef, file);
+          const timeoutPromise = new Promise((_, reject) => setTimeout(()=>reject(new Error("⏰ TIMEOUT: ১৫ সেকেন্ডেও uploadBytes শেষ হয়নি — এটা Firebase Storage Security Rules ব্লক করছে বলে সবচেয়ে বেশি সম্ভাবনা")), 15000));
+          await Promise.race([uploadBytes(fileRef, file), timeoutPromise]);
           alert("৭গ) uploadBytes সফল! এখন URL আনা হচ্ছে...");
           const url = await getDownloadURL(fileRef);
           alert("৭ঘ) URL পাওয়া গেছে: " + url.slice(0,60));
