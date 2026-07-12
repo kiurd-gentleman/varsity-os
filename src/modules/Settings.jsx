@@ -6,6 +6,7 @@ import { saveSettings, getAll, getWhere, update, add, logActivity } from "../lib
 import { ROLES, COLLECTIONS, nowISO, fmtDateTime } from "../lib/datamodel";
 import { saveVersion, getVersionHistory } from "../lib/versionControl";
 import { dispatchNotification, getUnreadNotifications } from "../lib/notifications";
+import { fillTemplate, extractPlaceholders, downloadAgreementPDF } from "../lib/agreementEngine";
 import CommunicationService from "./CommunicationService";
 import StatusCard from "./StatusCard";
 
@@ -30,6 +31,8 @@ const LIST_DEFS = [
   { key:"countries", label:"🌍 Country" },
   { key:"partnerTypes", label:"🤝 Smart Partner Type" },
   { key:"aggregatorCompanies", label:"🏛️ Aggregator Company" },
+  { key:"agreementCategories", label:"📄 Agreement Category (কার জন্য — Student/Agent/Partner...)" },
+  { key:"agreementTypes", label:"📋 Agreement Type (Service/Commission/MOU...)" },
   { key:"paymentMethods", label:"💳 Payment Method" },
   { key:"paymentPurposes", label:"💰 Payment উদ্দেশ্য" },
   { key:"appointmentPurposes", label:"📅 Appointment উদ্দেশ্য" },
@@ -62,6 +65,7 @@ export default function Settings({ themeKey }) {
         <button style={T(tab==="unimap","#8B5CF6")} onClick={()=>setTab("unimap")}>🏛️ University-Aggregator</button>
         <button style={T(tab==="docconfig",C.green)} onClick={()=>setTab("docconfig")}>📁 Document Config</button>
         <button style={T(tab==="harness",C.purple)} onClick={()=>setTab("harness")}>🧪 Phase 2 Harness</button>
+        <button style={T(tab==="agreementTpl","#E91E63")} onClick={()=>setTab("agreementTpl")}>📄 Agreement Templates</button>
       </div>
       {tab==="permissions" && canManageRoles && <PermissionsTab themeKey={themeKey} settings={settings} setSettings={setSettings}/>}
       {tab==="lists" && <ListsTab themeKey={themeKey} settings={settings} setSettings={setSettings}/>}
@@ -69,6 +73,7 @@ export default function Settings({ themeKey }) {
       {tab==="unimap" && <UniversityAggregatorTab themeKey={themeKey} settings={settings}/>}
       {tab==="docconfig" && <DocumentConfigTab themeKey={themeKey} settings={settings} setSettings={setSettings}/>}
       {tab==="harness" && <Phase2Harness themeKey={themeKey}/>}
+      {tab==="agreementTpl" && <AgreementTemplatesTab themeKey={themeKey} settings={settings}/>}
     </div>
   );
 }
@@ -167,6 +172,127 @@ function Phase2Harness({ themeKey }) {
             ))}
           </div>
         )}
+      </div>
+    </div>
+  );
+}
+
+function AgreementTemplatesTab({ themeKey, settings }) {
+  const C = THEMES[themeKey];
+  const inp = mkInp(C); const btn = mkBtn(C); const card = mkCard(C);
+  const { profile, isAdmin } = useAuth();
+  const [toast, setToast] = useState(null);
+  const showToast = (msg) => { setToast(msg); setTimeout(()=>setToast(null),2500); };
+
+  const [loading, setLoading] = useState(true);
+  const [templates, setTemplates] = useState([]);
+  const [showForm, setShowForm] = useState(false);
+  const [editId, setEditId] = useState(null);
+
+  const categories = settings?.agreementCategories || ["Student","Agent","Partner","University","Vendor","Employee"];
+  const types = settings?.agreementTypes || ["Service Agreement","Commission Agreement","MOU"];
+  const BLANK = { name:"", category:categories[0]||"Student", type:types[0]||"Service Agreement", bodyText:"" };
+  const [form, setForm] = useState(BLANK);
+
+  const reload = async () => {
+    const list = await getAll(COLLECTIONS.agreementTemplates);
+    setTemplates(list.filter(t=>!t.archived));
+    setLoading(false);
+  };
+  useEffect(()=>{ reload(); }, []);
+
+  const placeholders = extractPlaceholders(form.bodyText);
+
+  const saveTemplate = async () => {
+    if (!form.name.trim() || !form.bodyText.trim()) { showToast("নাম ও content দিন"); return; }
+    if (editId) {
+      await update(COLLECTIONS.agreementTemplates, editId, form);
+      showToast("✅ Template আপডেট হয়েছে");
+    } else {
+      await add(COLLECTIONS.agreementTemplates, { ...form, createdBy: profile?.name });
+      showToast("✅ Template তৈরি হয়েছে");
+    }
+    setShowForm(false); setEditId(null); setForm(BLANK);
+    await reload();
+  };
+
+  const startEdit = (t) => { setForm(t); setEditId(t.id); setShowForm(true); };
+
+  const archiveTemplate = async (id) => {
+    await update(COLLECTIONS.agreementTemplates, id, { archived: true });
+    showToast("🗑️ Archive করা হয়েছে");
+    await reload();
+  };
+
+  const previewPDF = (template) => {
+    const dummyData = {};
+    extractPlaceholders(template.bodyText).forEach(p => { dummyData[p] = `[${p}]`; });
+    const filled = fillTemplate(template.bodyText, dummyData);
+    downloadAgreementPDF(template.name, filled, `${template.name.replace(/\s+/g,"_")}_preview.pdf`);
+    showToast("📥 Preview PDF ডাউনলোড হচ্ছে");
+  };
+
+  if (loading) return <div style={{ color:C.muted, textAlign:"center", padding:30 }}>লোড হচ্ছে...</div>;
+
+  if (!isAdmin) return (
+    <div style={{ ...card({ padding:30, textAlign:"center", color:C.muted }) }}>⛔ Template edit শুধু Admin করতে পারবেন। মোট {templates.length}টি template আছে।</div>
+  );
+
+  return (
+    <div>
+      {toast && <div style={{ position:"fixed", top:70, right:16, zIndex:9999, background:"#E91E63", color:"#fff", borderRadius:10, padding:"11px 18px", fontWeight:700, fontSize:13 }}>{toast}</div>}
+
+      <div style={{ fontSize:11, color:C.muted, marginBottom:12 }}>
+        {`{{placeholder}}`} সিনট্যাক্স ব্যবহার করুন (যেমন {`{{student_name}}`}, {`{{university}}`}, {`{{fee_amount}}`}) — Agreement তৈরির সময় স্বয়ংক্রিয়ভাবে আসল data দিয়ে পূরণ হবে।
+      </div>
+
+      <div style={{ display:"flex", justifyContent:"flex-end", marginBottom:12 }}>
+        <button onClick={()=>{ setShowForm(!showForm); setEditId(null); setForm(BLANK); }} style={btn("#E91E63", showForm)}>+ নতুন Template</button>
+      </div>
+
+      {showForm && (
+        <div style={{ ...card({ padding:16, marginBottom:14, border:"1px solid #E91E63" }) }}>
+          <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr 1fr", gap:8, marginBottom:10 }}>
+            <div><div style={{ fontSize:10, color:C.muted, marginBottom:2 }}>Template নাম *</div><input value={form.name} onChange={e=>setForm(p=>({...p,name:e.target.value}))} style={inp()}/></div>
+            <div><div style={{ fontSize:10, color:C.muted, marginBottom:2 }}>Category</div><select value={form.category} onChange={e=>setForm(p=>({...p,category:e.target.value}))} style={inp()}>{categories.map(c=><option key={c}>{c}</option>)}</select></div>
+            <div><div style={{ fontSize:10, color:C.muted, marginBottom:2 }}>Type</div><select value={form.type} onChange={e=>setForm(p=>({...p,type:e.target.value}))} style={inp()}>{types.map(t=><option key={t}>{t}</option>)}</select></div>
+          </div>
+          <div style={{ marginBottom:8 }}>
+            <div style={{ fontSize:10, color:C.muted, marginBottom:2 }}>Agreement Content *</div>
+            <textarea value={form.bodyText} onChange={e=>setForm(p=>({...p,bodyText:e.target.value}))} rows={8} placeholder={`This agreement is made between {{company_name}} and {{student_name}} for the course {{course_name}} at {{university}}...`} style={inp({ resize:"vertical", fontFamily:"monospace", fontSize:12 })}/>
+          </div>
+          {placeholders.length>0 && (
+            <div style={{ marginBottom:12 }}>
+              <div style={{ fontSize:10, color:C.muted, marginBottom:4 }}>এই template এ ব্যবহৃত Placeholder:</div>
+              <div style={{ display:"flex", gap:5, flexWrap:"wrap" }}>
+                {placeholders.map(p=>(<span key={p} style={{ fontSize:10, background:`${C.accent2}18`, color:C.accent2, borderRadius:5, padding:"3px 8px", fontFamily:"monospace" }}>{`{{${p}}}`}</span>))}
+              </div>
+            </div>
+          )}
+          <div style={{ display:"flex", gap:8 }}>
+            <button onClick={saveTemplate} style={btn("#E91E63",true)}>✅ Save</button>
+            <button onClick={()=>{ setShowForm(false); setEditId(null); }} style={btn(C.muted)}>বাতিল</button>
+          </div>
+        </div>
+      )}
+
+      <div style={{ display:"flex", flexDirection:"column", gap:10 }}>
+        {templates.map(t=>(
+          <div key={t.id} style={{ ...card({ padding:14 }) }}>
+            <div style={{ display:"flex", justifyContent:"space-between", flexWrap:"wrap", gap:8 }}>
+              <div>
+                <div style={{ fontWeight:800, fontSize:14 }}>{t.name}</div>
+                <div style={{ fontSize:11, color:C.muted, marginTop:2 }}>{t.category} · {t.type} · {extractPlaceholders(t.bodyText).length}টি placeholder</div>
+              </div>
+              <div style={{ display:"flex", gap:6 }}>
+                <button onClick={()=>previewPDF(t)} style={btn(C.accent2,false,true)}>📥 Preview PDF</button>
+                <button onClick={()=>startEdit(t)} style={btn(C.yellow,false,true)}>✏️</button>
+                <button onClick={()=>archiveTemplate(t.id)} style={btn(C.red,false,true)}>🗑️</button>
+              </div>
+            </div>
+          </div>
+        ))}
+        {templates.length===0 && <div style={{ ...card({ padding:30, textAlign:"center", color:C.muted }) }}>কোনো Agreement Template তৈরি করা হয়নি।</div>}
       </div>
     </div>
   );
