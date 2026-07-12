@@ -1,6 +1,4 @@
 // VarsityOS · Central Settings Module
-// Permission grid + Editable Lists + Dashboard Widget toggle + University↔Aggregator Switch।
-// ═══════════════════════════════════════════════════════════════
 import { useState, useEffect } from "react";
 import { useAuth } from "../contexts/AuthContext";
 import { THEMES, mkInp, mkBtn, mkCard } from "../lib/theme";
@@ -58,11 +56,13 @@ export default function Settings({ themeKey }) {
         <button style={T(tab==="lists",C.orange)} onClick={()=>setTab("lists")}>📋 Lists</button>
         <button style={T(tab==="widgets",C.purple)} onClick={()=>setTab("widgets")}>🎛️ Dashboard Widgets</button>
         <button style={T(tab==="unimap","#8B5CF6")} onClick={()=>setTab("unimap")}>🏛️ University-Aggregator</button>
+        <button style={T(tab==="docconfig",C.green)} onClick={()=>setTab("docconfig")}>📁 Document Config</button>
       </div>
       {tab==="permissions" && canManageRoles && <PermissionsTab themeKey={themeKey} settings={settings} setSettings={setSettings}/>}
       {tab==="lists" && <ListsTab themeKey={themeKey} settings={settings} setSettings={setSettings}/>}
       {tab==="widgets" && <WidgetsTab themeKey={themeKey} settings={settings} setSettings={setSettings}/>}
       {tab==="unimap" && <UniversityAggregatorTab themeKey={themeKey} settings={settings}/>}
+      {tab==="docconfig" && <DocumentConfigTab themeKey={themeKey} settings={settings} setSettings={setSettings}/>}
     </div>
   );
 }
@@ -205,11 +205,6 @@ function WidgetsTab({ themeKey, settings, setSettings }) {
   );
 }
 
-// ═══════════════════════════════════════════════════════════════
-// UNIVERSITY ↔ AGGREGATOR MANAGEMENT — Production-grade, ১০০০+ university স্কেল করে।
-// Aggregator-grouped Accordion (lazy-render) + Search/Country/Aggregator filter +
-// Modal History (আলাদা audit-log collection, timeline latest-first) + Pagination।
-// ═══════════════════════════════════════════════════════════════
 function UniversityAggregatorTab({ themeKey, settings }) {
   const C = THEMES[themeKey];
   const inp = mkInp(C); const btn = mkBtn(C); const card = mkCard(C);
@@ -401,6 +396,137 @@ function UniversityAggregatorTab({ themeKey, settings }) {
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+function DocumentConfigTab({ themeKey, settings, setSettings }) {
+  const C = THEMES[themeKey];
+  const inp = mkInp(C); const btn = mkBtn(C); const card = mkCard(C);
+  const { isAdmin } = useAuth();
+  const [toast, setToast] = useState(null);
+  const showToast = (msg) => { setToast(msg); setTimeout(()=>setToast(null),2500); };
+
+  const [newDocLabel, setNewDocLabel] = useState("");
+  const [newDocUniversal, setNewDocUniversal] = useState(true);
+
+  const addUniversalDoc = async () => {
+    if (!newDocLabel.trim()) return;
+    const key = newDocLabel.trim().toLowerCase().replace(/\s+/g,"_");
+    const list = settings?.universalDocDefs || [];
+    if (list.some(d=>d.key===key)) { showToast("⚠️ আগে থেকেই আছে"); return; }
+    const updatedList = [...list, { key, label:newDocLabel.trim(), universal:newDocUniversal }];
+    const updatedSettings = { ...settings, universalDocDefs: updatedList };
+    setSettings(updatedSettings);
+    await saveSettings(updatedSettings);
+    setNewDocLabel(""); setNewDocUniversal(true);
+    showToast(`✅ "${newDocLabel.trim()}" যোগ হয়েছে`);
+  };
+
+  const toggleUniversal = async (key) => {
+    const updatedList = (settings?.universalDocDefs||[]).map(d => d.key===key ? { ...d, universal:!d.universal } : d);
+    const updatedSettings = { ...settings, universalDocDefs: updatedList };
+    setSettings(updatedSettings);
+    await saveSettings(updatedSettings);
+  };
+
+  const removeUniversalDoc = async (key) => {
+    const updatedList = (settings?.universalDocDefs||[]).filter(d=>d.key!==key);
+    const updatedSettings = { ...settings, universalDocDefs: updatedList };
+    setSettings(updatedSettings);
+    await saveSettings(updatedSettings);
+    showToast("🗑️ বাদ দেওয়া হয়েছে");
+  };
+
+  const countries = settings?.countries || ["UK","USA","Canada","Australia","Germany","Korea","Other"];
+  const [selectedCountry, setSelectedCountry] = useState(countries[0]||"UK");
+  const [newChecklistItem, setNewChecklistItem] = useState("");
+
+  const addChecklistItem = async () => {
+    if (!newChecklistItem.trim()) return;
+    const current = settings?.visaChecklists?.[selectedCountry] || [];
+    if (current.includes(newChecklistItem.trim())) { showToast("⚠️ আগে থেকেই আছে"); return; }
+    const updatedChecklist = { ...(settings?.visaChecklists||{}), [selectedCountry]: [...current, newChecklistItem.trim()] };
+    const updatedSettings = { ...settings, visaChecklists: updatedChecklist };
+    setSettings(updatedSettings);
+    await saveSettings(updatedSettings);
+    setNewChecklistItem("");
+    showToast(`✅ "${newChecklistItem.trim()}" যোগ হয়েছে`);
+  };
+
+  const removeChecklistItem = async (item) => {
+    const current = settings?.visaChecklists?.[selectedCountry] || [];
+    const updatedChecklist = { ...(settings?.visaChecklists||{}), [selectedCountry]: current.filter(i=>i!==item) };
+    const updatedSettings = { ...settings, visaChecklists: updatedChecklist };
+    setSettings(updatedSettings);
+    await saveSettings(updatedSettings);
+  };
+
+  if (!isAdmin) {
+    return (
+      <div>
+        <div style={{ ...card({ padding:16, marginBottom:14 }) }}>
+          <div style={{ fontWeight:700, fontSize:13, marginBottom:10 }}>📁 Universal Documents (Read-only)</div>
+          <div style={{ display:"flex", gap:6, flexWrap:"wrap" }}>
+            {(settings?.universalDocDefs||[]).map(d=>(
+              <span key={d.key} style={{ fontSize:11, background:d.universal?`${C.green}18`:`${C.muted}18`, color:d.universal?C.green:C.muted, borderRadius:20, padding:"4px 10px" }}>{d.label} {d.universal?"🌐":""}</span>
+            ))}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div>
+      {toast && <div style={{ position:"fixed", top:70, right:16, zIndex:9999, background:C.green, color:"#fff", borderRadius:10, padding:"11px 18px", fontWeight:700, fontSize:13 }}>{toast}</div>}
+
+      <div style={{ ...card({ padding:16, marginBottom:14 }) }}>
+        <div style={{ fontWeight:700, fontSize:13, marginBottom:4 }}>🌐 Universal Document Definitions</div>
+        <div style={{ fontSize:11, color:C.muted, marginBottom:10 }}>যেসব document সব application এ সবসময় লাগে (Passport, Photo...) — Universal মার্ক করলে সব Application এ auto-populate হবে (Phase 5 এ পূর্ণ কার্যকর হবে)।</div>
+        <div style={{ display:"flex", flexDirection:"column", gap:6, marginBottom:12 }}>
+          {(settings?.universalDocDefs||[]).map(d=>(
+            <div key={d.key} style={{ display:"flex", alignItems:"center", gap:10, background:C.card2, borderRadius:8, padding:"8px 12px" }}>
+              <span style={{ flex:1, fontSize:13 }}>{d.label}</span>
+              <label style={{ display:"flex", gap:5, alignItems:"center", fontSize:11, color:C.muted, cursor:"pointer" }}>
+                <input type="checkbox" checked={d.universal} onChange={()=>toggleUniversal(d.key)}/> Universal
+              </label>
+              <button onClick={()=>removeUniversalDoc(d.key)} style={{ background:C.red, color:"#fff", border:"none", borderRadius:"50%", width:20, height:20, fontSize:11, cursor:"pointer" }}>✕</button>
+            </div>
+          ))}
+          {(settings?.universalDocDefs||[]).length===0 && <div style={{ fontSize:11, color:C.muted }}>কোনো document definition নেই।</div>}
+        </div>
+        <div style={{ display:"flex", gap:6, flexWrap:"wrap" }}>
+          <input value={newDocLabel} onChange={e=>setNewDocLabel(e.target.value)} placeholder="নতুন document নাম..." style={inp({ flex:1, minWidth:140 })}/>
+          <label style={{ display:"flex", gap:5, alignItems:"center", fontSize:11, cursor:"pointer" }}>
+            <input type="checkbox" checked={newDocUniversal} onChange={e=>setNewDocUniversal(e.target.checked)}/> Universal
+          </label>
+          <button onClick={addUniversalDoc} style={btn(C.green,true,true)}>+ যোগ</button>
+        </div>
+      </div>
+
+      <div style={{ ...card({ padding:16 }) }}>
+        <div style={{ fontWeight:700, fontSize:13, marginBottom:4 }}>🌍 Country-wise Visa Checklist</div>
+        <div style={{ fontSize:11, color:C.muted, marginBottom:10 }}>প্রতিটা country এর জন্য আলাদা visa document checklist — Phase 8 এ Visa Management এ config-driven ব্যবহার হবে।</div>
+        <div style={{ display:"flex", gap:6, flexWrap:"wrap", marginBottom:12 }}>
+          {countries.map(c=>(
+            <button key={c} onClick={()=>setSelectedCountry(c)} style={{ padding:"5px 12px", borderRadius:20, border:`1px solid ${selectedCountry===c?C.green:C.border}`, background:selectedCountry===c?C.green:"transparent", color:selectedCountry===c?"#fff":C.text, fontSize:11, cursor:"pointer", fontFamily:"inherit", fontWeight:selectedCountry===c?700:400 }}>{c}</button>
+          ))}
+        </div>
+        <div style={{ display:"flex", gap:6, flexWrap:"wrap", marginBottom:10 }}>
+          {(settings?.visaChecklists?.[selectedCountry]||[]).map(item=>(
+            <span key={item} style={{ display:"flex", alignItems:"center", gap:6, background:`${C.accent2}18`, color:C.accent2, borderRadius:20, padding:"4px 6px 4px 12px", fontSize:11, fontWeight:600 }}>
+              {item}
+              <button onClick={()=>removeChecklistItem(item)} style={{ background:C.red, color:"#fff", border:"none", borderRadius:"50%", width:16, height:16, fontSize:9, cursor:"pointer", lineHeight:1 }}>✕</button>
+            </span>
+          ))}
+          {(settings?.visaChecklists?.[selectedCountry]||[]).length===0 && <span style={{ fontSize:11, color:C.muted }}>এই country এর জন্য কোনো checklist নেই।</span>}
+        </div>
+        <div style={{ display:"flex", gap:6 }}>
+          <input value={newChecklistItem} onChange={e=>setNewChecklistItem(e.target.value)} onKeyDown={e=>e.key==="Enter"&&addChecklistItem()} placeholder={`${selectedCountry} এর জন্য নতুন document...`} style={inp({ flex:1 })}/>
+          <button onClick={addChecklistItem} style={btn(C.green,true,true)}>+ যোগ</button>
+        </div>
+      </div>
     </div>
   );
 }
