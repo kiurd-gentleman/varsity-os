@@ -198,7 +198,8 @@ export const COLLECTIONS = {
   universityAggregatorHistory: "universityAggregatorHistory",
   aggregatorCommissions: "aggregatorCommissions",
   documentVersions: "documentVersions",
-  communicationThreads: "communicationThreads",
+  communicationThreads: "communicationThreads", // Phase 2 — CommunicationService loop-member track
+  agreementTemplates: "agreementTemplates", // Phase 3 — Template Engine
 };
 
 export const DEFAULT_SETTINGS = {
@@ -220,7 +221,14 @@ export const DEFAULT_SETTINGS = {
   scholarshipLevels: ["Bachelor","Master","PhD","Diploma","Any Level"],
 
   // ═══ Blueprint Phase 1 — Central Settings Engine Extension (config foundation) ═══
-  agreementConfig: { enabled: true },
+  agreementConfig: {
+    reminderDays: [30, 15, 7, 1],
+    versionNeverOverwrite: true,
+    requiresApproval: false,
+  },
+  agreementCategories: ["Student","Agent","Partner","University","Vendor","Employee"],
+  agreementTypes: ["Service Agreement","Commission Agreement","MOU","NDA","Employment Contract","Franchise Agreement"],
+  
   financeConfig: { enabled: true },
   universalDocDefs: [
     { key:"passport", label:"Passport", universal:true },
