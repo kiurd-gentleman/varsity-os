@@ -3,6 +3,8 @@ import { useState, useEffect } from "react";
 import { useAuth } from "../contexts/AuthContext";
 import { THEMES, mkInp, mkBtn, mkCard } from "../lib/theme";
 import { getAll, add, update, uploadFile, logActivity } from "../lib/firestore-helpers";
+import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
+import { storage } from "../lib/firebase";
 import { COLLECTIONS, nowISO, fmtDate, fmtDateTime } from "../lib/datamodel";
 import { fillTemplate, extractPlaceholders, generateAgreementPDF } from "../lib/agreementEngine";
 import { saveVersion, getVersionHistory } from "../lib/versionControl";
@@ -219,7 +221,6 @@ function NewAgreementModal({ themeKey, templates, clients, profiles, profile, on
   };
 
   const createAgreement = async () => {
-    // 🔴 TEMPORARY DEBUG — সমস্যা ধরার পর এই checkpoint গুলো সরিয়ে ফেলব
     alert("১) বাটন ক্লিক হয়েছে, function শুরু হচ্ছে...");
     if (!assignedTo?.name && !assignedToQuery.trim()) { alert("⚠️ Assigned To ফাঁকা — নাম দিন"); return; }
     alert("২) Assigned To ঠিক আছে: " + (assignedTo?.name || assignedToQuery));
@@ -237,8 +238,22 @@ function NewAgreementModal({ themeKey, templates, clients, profiles, profile, on
       const file = new File([blob], `${template.name.replace(/\s+/g,"_")}_${finalAssignedName.replace(/\s+/g,"_")}.pdf`, { type:"application/pdf" });
       alert("৬) File object তৈরি হয়েছে: " + file.name);
 
-      const uploaded = await uploadFile(`agreements/${Date.now()}`, file);
-      alert("৭) Storage upload সফল, URL: " + uploaded.url.slice(0,50));
+      const uploaded = await (async () => {
+        alert("৭ক) Upload শুরু হচ্ছে...");
+        try {
+          const fileRef = ref(storage, `agreements/${Date.now()}-${file.name}`);
+          alert("৭খ) File reference তৈরি হয়েছে, এখন uploadBytes শুরু হবে (এখানেই সবচেয়ে বেশি সময় লাগতে পারে)...");
+          await uploadBytes(fileRef, file);
+          alert("৭গ) uploadBytes সফল! এখন URL আনা হচ্ছে...");
+          const url = await getDownloadURL(fileRef);
+          alert("৭ঘ) URL পাওয়া গেছে: " + url.slice(0,60));
+          return { url, name: file.name };
+        } catch (innerErr) {
+          alert("❌ Upload এর ভেতরে ERROR — code: " + (innerErr?.code || "নেই") + " | message: " + (innerErr?.message || String(innerErr)));
+          throw innerErr;
+        }
+      })();
+      alert("৭) Storage upload সম্পূর্ণ, URL: " + uploaded.url.slice(0,50));
 
       const saved = await add(COLLECTIONS.agreements, {
         name: `${template.name} — ${finalAssignedName}`,
