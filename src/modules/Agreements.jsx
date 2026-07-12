@@ -7,11 +7,22 @@ import { COLLECTIONS, nowISO, fmtDate, fmtDateTime } from "../lib/datamodel";
 import { fillTemplate, extractPlaceholders, generateAgreementPDF } from "../lib/agreementEngine";
 import { saveVersion, getVersionHistory } from "../lib/versionControl";
 
+const DEFAULT_AGREEMENT_ACCESS = {
+  admin:          { viewOwnOnly:false, canDownload:true, canEdit:true,  canDelete:true  },
+  branch_manager: { viewOwnOnly:false, canDownload:true, canEdit:true,  canDelete:true  },
+  team_member:    { viewOwnOnly:false, canDownload:true, canEdit:false, canDelete:false },
+  intern:         { viewOwnOnly:true,  canDownload:true, canEdit:false, canDelete:false },
+  partner:        { viewOwnOnly:true,  canDownload:true, canEdit:false, canDelete:false },
+  aggregator:     { viewOwnOnly:true,  canDownload:true, canEdit:false, canDelete:false },
+  student:        { viewOwnOnly:true,  canDownload:true, canEdit:false, canDelete:false },
+};
+
 export default function Agreements({ themeKey }) {
   const C = THEMES[themeKey];
   const inp = mkInp(C); const btn = mkBtn(C); const card = mkCard(C);
   const { profile, isAdmin, isBranchManager, can, role, settings } = useAuth();
-  const accessControl = settings?.agreementConfig?.accessControl?.[role] || { viewOwnOnly:true, canDownload:true, canEdit:false, canDelete:false };
+  
+  const accessControl = settings?.agreementConfig?.accessControl?.[role] || DEFAULT_AGREEMENT_ACCESS[role] || { viewOwnOnly:true, canDownload:true, canEdit:false, canDelete:false };
   const canManage = isAdmin || isBranchManager || can("manageAgreements") || accessControl.canEdit;
 
   const [loading, setLoading] = useState(true);
