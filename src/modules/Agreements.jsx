@@ -3,8 +3,6 @@ import { useState, useEffect } from "react";
 import { useAuth } from "../contexts/AuthContext";
 import { THEMES, mkInp, mkBtn, mkCard } from "../lib/theme";
 import { getAll, add, update, uploadFile, logActivity } from "../lib/firestore-helpers";
-import { ref, uploadBytes, getDownloadURL } from "firebase/storage";
-import { storage } from "../lib/firebase";
 import { COLLECTIONS, nowISO, fmtDate, fmtDateTime } from "../lib/datamodel";
 import { fillTemplate, extractPlaceholders, generateAgreementPDF } from "../lib/agreementEngine";
 import { saveVersion, getVersionHistory } from "../lib/versionControl";
@@ -221,40 +219,15 @@ function NewAgreementModal({ themeKey, templates, clients, profiles, profile, on
   };
 
   const createAgreement = async () => {
-    alert("১) বাটন ক্লিক হয়েছে, function শুরু হচ্ছে...");
-    if (!assignedTo?.name && !assignedToQuery.trim()) { alert("⚠️ Assigned To ফাঁকা — নাম দিন"); return; }
-    alert("২) Assigned To ঠিক আছে: " + (assignedTo?.name || assignedToQuery));
-    if (!template) { alert("❌ সমস্যা: Template পাওয়া যাচ্ছে না (template = " + template + ")"); return; }
-    alert("৩) Template ঠিক আছে: " + template.name);
+    if (!assignedTo?.name && !assignedToQuery.trim()) { alert("Assigned To দিন"); return; }
+    if (!template) { alert("Template পাওয়া যাচ্ছে না, আবার চেষ্টা করুন।"); return; }
     setSaving(true);
     try {
       const finalAssignedName = assignedTo?.name || assignedToQuery.trim();
       const filled = fillTemplate(template.bodyText, placeholderData);
-      alert("৪) Template fill হয়েছে, length: " + filled.length);
-
       const blob = generateAgreementPDF(template.name, filled);
-      alert("৫) PDF blob তৈরি হয়েছে, size: " + blob.size);
-
       const file = new File([blob], `${template.name.replace(/\s+/g,"_")}_${finalAssignedName.replace(/\s+/g,"_")}.pdf`, { type:"application/pdf" });
-      alert("৬) File object তৈরি হয়েছে: " + file.name);
-
-      const uploaded = await (async () => {
-        alert("৭ক) Upload শুরু হচ্ছে...");
-        try {
-          const fileRef = ref(storage, `agreements/${Date.now()}-${file.name}`);
-          alert("৭খ) File reference তৈরি হয়েছে, এখন uploadBytes শুরু হবে (এখানেই সবচেয়ে বেশি সময় লাগতে পারে)...");
-          const timeoutPromise = new Promise((_, reject) => setTimeout(()=>reject(new Error("⏰ TIMEOUT: ১৫ সেকেন্ডেও uploadBytes শেষ হয়নি — এটা Firebase Storage Security Rules ব্লক করছে বলে সবচেয়ে বেশি সম্ভাবনা")), 15000));
-          await Promise.race([uploadBytes(fileRef, file), timeoutPromise]);
-          alert("৭গ) uploadBytes সফল! এখন URL আনা হচ্ছে...");
-          const url = await getDownloadURL(fileRef);
-          alert("৭ঘ) URL পাওয়া গেছে: " + url.slice(0,60));
-          return { url, name: file.name };
-        } catch (innerErr) {
-          alert("❌ Upload এর ভেতরে ERROR — code: " + (innerErr?.code || "নেই") + " | message: " + (innerErr?.message || String(innerErr)));
-          throw innerErr;
-        }
-      })();
-      alert("৭) Storage upload সম্পূর্ণ, URL: " + uploaded.url.slice(0,50));
+      const uploaded = await uploadFile(`agreements/${Date.now()}`, file);
 
       const saved = await add(COLLECTIONS.agreements, {
         name: `${template.name} — ${finalAssignedName}`,
@@ -265,17 +238,14 @@ function NewAgreementModal({ themeKey, templates, clients, profiles, profile, on
         filledData: placeholderData, effectiveDate: effectiveDate||null, expiryDate: expiryDate||null,
         owner: profile?.name, createdBy: profile?.name,
       });
-      alert("৮) Firestore এ Agreement সংরক্ষিত হয়েছে, id: " + saved.id);
 
       await saveVersion(COLLECTIONS.agreements, saved.id, { fileUrl: uploaded.url, filledData: placeholderData }, profile?.name, "প্রাথমিক তৈরি (Version 1)");
-      alert("৯) Version history সংরক্ষিত হয়েছে — সব শেষ! ✅");
-
-      await logActivity(profile?.id, profile?.name, "নতুন Agreement তৈরি", saved.id ? `${template.name} — ${finalAssignedName}` : "");
+      await logActivity(profile?.id, profile?.name, "নতুন Agreement তৈরি", `${template.name} — ${finalAssignedName}`);
 
       onCreated();
     } catch (e) {
-      alert("❌ ERROR ধরা পড়েছে: " + (e?.message || String(e)));
       console.error(e);
+      alert("তৈরি করতে সমস্যা হয়েছে: " + (e?.message || String(e)));
     }
     setSaving(false);
   };
