@@ -11,7 +11,7 @@ export default function Agreements({ themeKey }) {
   const C = THEMES[themeKey];
   const inp = mkInp(C); const btn = mkBtn(C); const card = mkCard(C);
   const { profile, isAdmin, isBranchManager, can } = useAuth();
-  const canManage = can("manageAgreements");
+  const canManage = isAdmin || isBranchManager || can("manageAgreements");
 
   const [loading, setLoading] = useState(true);
   const [agreements, setAgreements] = useState([]);
