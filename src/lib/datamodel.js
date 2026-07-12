@@ -216,6 +216,41 @@ export const DEFAULT_SETTINGS = {
   courseLevels: ["UG","PG","PhD","Diploma","Certificate"],
   scholarshipTags: ["Fully Funded","Partial","Merit-based","Need-based","IELTS Required","STEM","Business","Women Only","Country-specific"],
   scholarshipLevels: ["Bachelor","Master","PhD","Diploma","Any Level"],
+
+  // ═══ Blueprint Phase 1 — Central Settings Engine Extension (config foundation) ═══
+  agreementConfig: { enabled: true },
+  financeConfig: { enabled: true },
+  universalDocDefs: [
+    { key:"passport", label:"Passport", universal:true },
+    { key:"photo", label:"Photograph", universal:true },
+    { key:"academic_transcripts", label:"Academic Transcripts", universal:true },
+    { key:"english_test", label:"IELTS/English Test", universal:true },
+    { key:"cv", label:"CV/Resume", universal:false },
+    { key:"sop", label:"Statement of Purpose (SOP)", universal:false },
+    { key:"recommendation_letters", label:"Recommendation Letters", universal:false },
+    { key:"bank_statement", label:"Bank Statement", universal:false },
+  ],
+  visaChecklists: {
+    UK: ["Valid Passport","CAS Letter","Financial Proof","TB Test","Visa Application Form"],
+    USA: ["Valid Passport","I-20 Form","SEVIS Fee Receipt","DS-160 Form","Financial Proof"],
+    Canada: ["Valid Passport","Letter of Acceptance","GIC Proof","Medical Exam","Biometrics"],
+    Australia: ["Valid Passport","COE","GTE Statement","OSHC Proof","Financial Proof"],
+    Germany: ["Valid Passport","Blocked Account Proof","University Admission","Health Insurance"],
+    Korea: ["Valid Passport","Certificate of Admission","Financial Proof","Health Check"],
+    Other: ["Valid Passport","University Admission Letter","Financial Proof"],
+  },
+  applicationDocSchema: [
+    { key:"passport", label:"Passport", scope:"universal", required:true, order:1 },
+    { key:"academic_transcripts", label:"Academic Transcripts", scope:"universal", required:true, order:1 },
+    { key:"photo", label:"Photograph", scope:"universal", required:true, order:1 },
+    { key:"english_test", label:"IELTS/English Test", scope:"universal", required:true, order:1 },
+    { key:"sop", label:"Statement of Purpose (SOP)", scope:"admission", required:true, order:2 },
+    { key:"recommendation_letters", label:"Recommendation Letters", scope:"admission", required:false, order:2 },
+    { key:"cv", label:"CV/Resume", scope:"admission", required:false, order:2 },
+    { key:"bank_statement", label:"Bank Statement", scope:"admission", required:true, order:2 },
+  ],
+  courseDocSchema: [],
+
   dashboardWidgets: {
     admin:          { futureRevenue:true, branchRevenue:true, attendance:true, aiInsight:true, pipeline:true },
     branch_manager: { futureRevenue:true, branchRevenue:true, attendance:true, aiInsight:true, pipeline:true },
