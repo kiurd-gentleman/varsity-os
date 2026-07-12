@@ -46,7 +46,6 @@ const LIST_DEFS = [
 
 export default function Settings({ themeKey }) {
   const C = THEMES[themeKey];
-  const btn = mkBtn(C);
   const { settings, setSettings, can } = useAuth();
 
   if (!can("settings")) return (
@@ -68,6 +67,7 @@ export default function Settings({ themeKey }) {
         <button style={T(tab==="docconfig",C.green)} onClick={()=>setTab("docconfig")}>📁 Document Config</button>
         <button style={T(tab==="harness",C.purple)} onClick={()=>setTab("harness")}>🧪 Phase 2 Harness</button>
         <button style={T(tab==="agreementTpl","#E91E63")} onClick={()=>setTab("agreementTpl")}>📄 Agreement Templates</button>
+        <button style={T(tab==="agreementAccess","#E91E63")} onClick={()=>setTab("agreementAccess")}>🔐 Agreement Access</button>
       </div>
       {tab==="permissions" && canManageRoles && <PermissionsTab themeKey={themeKey} settings={settings} setSettings={setSettings}/>}
       {tab==="lists" && <ListsTab themeKey={themeKey} settings={settings} setSettings={setSettings}/>}
@@ -76,13 +76,14 @@ export default function Settings({ themeKey }) {
       {tab==="docconfig" && <DocumentConfigTab themeKey={themeKey} settings={settings} setSettings={setSettings}/>}
       {tab==="harness" && <Phase2Harness themeKey={themeKey}/>}
       {tab==="agreementTpl" && <AgreementTemplatesTab themeKey={themeKey} settings={settings}/>}
+      {tab==="agreementAccess" && <AgreementAccessTab themeKey={themeKey} settings={settings} setSettings={setSettings}/>}
     </div>
   );
 }
 
 function PermissionsTab({ themeKey, settings, setSettings }) {
   const C = THEMES[themeKey];
-  const btn = mkBtn(C); const card = mkCard(C);
+  const card = mkCard(C);
   const [selectedRole, setSelectedRole] = useState("admin");
   const [toast, setToast] = useState(null);
   const showToast = (msg) => { setToast(msg); setTimeout(()=>setToast(null),2500); };
@@ -687,11 +688,11 @@ function AgreementTemplatesTab({ themeKey, settings }) {
     await reload();
   };
 
-  const previewPDF = (template) => {
+  const previewPDF = async (template) => {
     const dummyData = {};
     extractPlaceholders(template.bodyText).forEach(p => { dummyData[p] = `[${p}]`; });
     const filled = fillTemplate(template.bodyText, dummyData);
-    downloadAgreementPDF(template.name, filled, `${template.name.replace(/\s+/g,"_")}_preview.pdf`);
+    await downloadAgreementPDF(template.name, filled, `${template.name.replace(/\s+/g,"_")}_preview.pdf`);
     showToast("📥 Preview PDF ডাউনলোড হচ্ছে");
   };
 
@@ -756,6 +757,62 @@ function AgreementTemplatesTab({ themeKey, settings }) {
           </div>
         ))}
         {templates.length===0 && <div style={{ ...card({ padding:30, textAlign:"center", color:C.muted }) }}>কোনো Agreement Template তৈরি করা হয়নি।</div>}
+      </div>
+    </div>
+  );
+}
+
+function AgreementAccessTab({ themeKey, settings, setSettings }) {
+  const C = THEMES[themeKey];
+  const btn = mkBtn(C); const card = mkCard(C);
+  const { isAdmin } = useAuth();
+  const [selectedRole, setSelectedRole] = useState("admin");
+  const [toast, setToast] = useState(null);
+  const showToast = (msg) => { setToast(msg); setTimeout(()=>setToast(null),2500); };
+
+  const ac = settings?.agreementConfig?.accessControl?.[selectedRole] || { viewOwnOnly:true, canDownload:true, canEdit:false, canDelete:false };
+
+  const toggle = async (key) => {
+    if (!isAdmin) return;
+    const updatedRole = { ...ac, [key]: !ac[key] };
+    const updatedSettings = {
+      ...settings,
+      agreementConfig: {
+        ...settings.agreementConfig,
+        accessControl: { ...settings.agreementConfig.accessControl, [selectedRole]: updatedRole },
+      },
+    };
+    setSettings(updatedSettings);
+    await saveSettings(updatedSettings);
+    showToast("✅ আপডেট হয়েছে");
+  };
+
+  const ACCESS_LABELS = {
+    viewOwnOnly: "শুধু নিজের সাথে assigned agreement দেখবে (বন্ধ করলে সব দেখবে)",
+    canDownload: "Download করতে পারবে",
+    canEdit: "Edit/নতুন Version করতে পারবে",
+    canDelete: "Archive/Delete করতে পারবে",
+  };
+
+  return (
+    <div>
+      {toast && <div style={{ position:"fixed", top:70, right:16, zIndex:9999, background:"#E91E63", color:"#fff", borderRadius:10, padding:"11px 18px", fontWeight:700, fontSize:13 }}>{toast}</div>}
+      <div style={{ fontSize:11, color:C.muted, marginBottom:14 }}>প্রতিটা role এর জন্য Agreement দেখা/Download/Edit/Delete এর অনুমতি এখান থেকে নিয়ন্ত্রণ করুন (Admin-only)।</div>
+      <div style={{ display:"flex", gap:6, flexWrap:"wrap", marginBottom:14 }}>
+        {Object.entries(ROLES).map(([key,r])=>(
+          <button key={key} onClick={()=>setSelectedRole(key)} style={{ padding:"6px 12px", borderRadius:20, border:`1px solid ${selectedRole===key?r.color:C.border}`, background:selectedRole===key?r.color:"transparent", color:selectedRole===key?"#fff":C.text, fontSize:12, cursor:"pointer", fontFamily:"inherit", fontWeight:selectedRole===key?700:400 }}>{r.label}</button>
+        ))}
+      </div>
+      <div style={{ ...card({ padding:16 }) }}>
+        <div style={{ fontWeight:700, fontSize:14, marginBottom:12, color:ROLES[selectedRole]?.color }}>{ROLES[selectedRole]?.label} — Agreement Access</div>
+        <div style={{ display:"flex", flexDirection:"column", gap:8 }}>
+          {Object.entries(ACCESS_LABELS).map(([key,label])=>(
+            <label key={key} style={{ display:"flex", gap:8, alignItems:"center", cursor: isAdmin?"pointer":"default", fontSize:12, background:C.card2, borderRadius:8, padding:"9px 12px", opacity:isAdmin?1:0.7 }}>
+              <input type="checkbox" checked={!!ac[key]} onChange={()=>toggle(key)} disabled={!isAdmin}/>
+              {label}
+            </label>
+          ))}
+        </div>
       </div>
     </div>
   );
