@@ -20,8 +20,9 @@ const MENU = [
   { key:"accounts",     label:"Accounts",      icon:"💰", perm:"accounts" },
   { key:"chat",         label:"Chat",          icon:"💬", perm:"chat" },
   { key:"blog",         label:"Blog",          icon:"📝", perm:"blog" },
-  { key:"settings",     label:"Settings",      icon:"⚙️", perm:"settings" },
   { key:"aggregators",  label:"Aggregators",   icon:"🏛️", perm:"manageAggregators" },
+  { key:"agreements",   label:"Agreements",    icon:"📄", perm:"viewAgreements" },
+  { key:"settings",     label:"Settings",      icon:"⚙️", perm:"settings" },
 ];
 
 export default function AppLayout({ themeKey, setThemeKey, active, setActive, children }) {
