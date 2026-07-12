@@ -770,7 +770,16 @@ function AgreementAccessTab({ themeKey, settings, setSettings }) {
   const [toast, setToast] = useState(null);
   const showToast = (msg) => { setToast(msg); setTimeout(()=>setToast(null),2500); };
 
-  const ac = settings?.agreementConfig?.accessControl?.[selectedRole] || { viewOwnOnly:true, canDownload:true, canEdit:false, canDelete:false };
+  const DEFAULT_ACCESS = {
+    admin:          { viewOwnOnly:false, canDownload:true, canEdit:true,  canDelete:true  },
+    branch_manager: { viewOwnOnly:false, canDownload:true, canEdit:true,  canDelete:true  },
+    team_member:    { viewOwnOnly:false, canDownload:true, canEdit:false, canDelete:false },
+    intern:         { viewOwnOnly:true,  canDownload:true, canEdit:false, canDelete:false },
+    partner:        { viewOwnOnly:true,  canDownload:true, canEdit:false, canDelete:false },
+    aggregator:     { viewOwnOnly:true,  canDownload:true, canEdit:false, canDelete:false },
+    student:        { viewOwnOnly:true,  canDownload:true, canEdit:false, canDelete:false },
+  };
+  const ac = settings?.agreementConfig?.accessControl?.[selectedRole] || DEFAULT_ACCESS[selectedRole] || { viewOwnOnly:true, canDownload:true, canEdit:false, canDelete:false };
 
   const toggle = async (key) => {
     if (!isAdmin) return;
