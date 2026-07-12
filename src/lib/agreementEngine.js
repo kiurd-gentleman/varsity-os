@@ -1,5 +1,5 @@
 // VarsityOS · Agreement Template Engine (Blueprint Phase 3 — Hard Rule ১: Template-Based)
-import jsPDF from "jspdf";
+import { jsPDF } from "jspdf";
 
 export function fillTemplate(bodyText, data = {}) {
   if (!bodyText) return "";
