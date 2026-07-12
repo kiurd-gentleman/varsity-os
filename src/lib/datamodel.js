@@ -197,6 +197,8 @@ export const COLLECTIONS = {
   universityAggregators: "universityAggregators",
   universityAggregatorHistory: "universityAggregatorHistory",
   aggregatorCommissions: "aggregatorCommissions",
+  documentVersions: "documentVersions",
+  communicationThreads: "communicationThreads",
 };
 
 export const DEFAULT_SETTINGS = {
