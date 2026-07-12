@@ -1,67 +1,92 @@
-// VarsityOS · Agreement Template Engine (Blueprint Phase 3 — Hard Rule ১: Template-Based)
-import { jsPDF } from "jspdf";
+import { fillTemplate, generateAgreementPDF } from "./utils/agreementUtils"; // আপনার ইউটিলিটি ফাইলের পাথ অনুযায়ী এটি নিশ্চিত করুন
 
-export function fillTemplate(bodyText, data = {}) {
-  if (!bodyText) return "";
-  return bodyText.replace(/\{\{(\w+)\}\}/g, (match, key) => {
-    return data[key] !== undefined && data[key] !== null ? String(data[key]) : match;
-  });
-}
+// ... অন্যান্য কোড বা স্টেট (useState, ইত্যাদি)
 
-export function extractPlaceholders(bodyText) {
-  if (!bodyText) return [];
-  const matches = [...bodyText.matchAll(/\{\{(\w+)\}\}/g)].map(m => m[1]);
-  return Array.from(new Set(matches));
-}
+const createAgreement = async () => {
+  // 🔴 TEMPORARY DEBUG — সমস্যা ধরার পর এই checkpoint গুলো সরিয়ে ফেলব
+  alert("১) বাটন ক্লিক হয়েছে, function শুরু হচ্ছে...");
+  
+  if (!assignedTo?.name && !assignedToQuery.trim()) { 
+    alert("⚠️ Assigned To ফাঁকা — নাম দিন"); 
+    return; 
+  }
+  
+  alert("২) Assigned To ঠিক আছে: " + (assignedTo?.name || assignedToQuery));
+  
+  if (!template) { 
+    alert("❌ সমস্যা: Template পাওয়া যাচ্ছে না (template = " + template + ")"); 
+    return; 
+  }
+  
+  alert("৩) Template ঠিক আছে: " + template.name);
+  
+  setSaving(true);
+  
+  try {
+    const finalAssignedName = assignedTo?.name || assignedToQuery.trim();
+    const filled = fillTemplate(template.bodyText, placeholderData);
+    
+    alert("৪) Template fill হয়েছে, length: " + filled.length);
 
-export function generateAgreementPDF(title, filledText) {
-  const doc = new jsPDF({ unit: "pt", format: "a4" });
-  const pageWidth = doc.internal.pageSize.getWidth();
-  const margin = 50;
-  const maxWidth = pageWidth - margin * 2;
+    const blob = generateAgreementPDF(template.name, filled);
+    
+    alert("৫) PDF blob তৈরি হয়েছে, size: " + blob.size);
 
-  doc.setFontSize(16);
-  doc.setFont(undefined, "bold");
-  doc.text(title, margin, 60);
+    const file = new File(
+      [blob], 
+      `${template.name.replace(/\s+/g, "_")}_${finalAssignedName.replace(/\s+/g, "_")}.pdf`, 
+      { type: "application/pdf" }
+    );
+    
+    alert("৬) File object তৈরি হয়েছে: " + file.name);
 
-  doc.setFontSize(11);
-  doc.setFont(undefined, "normal");
-  const lines = doc.splitTextToSize(filledText || "", maxWidth);
+    const uploaded = await uploadFile(`agreements/${Date.now()}`, file);
+    
+    alert("৭) Storage upload সফল, URL: " + uploaded.url.slice(0, 50));
 
-  let y = 90;
-  const lineHeight = 16;
-  const pageHeight = doc.internal.pageSize.getHeight();
-  lines.forEach(line => {
-    if (y > pageHeight - margin) { doc.addPage(); y = margin; }
-    doc.text(line, margin, y);
-    y += lineHeight;
-  });
+    const saved = await add(COLLECTIONS.agreements, {
+      name: `${template.name} — ${finalAssignedName}`,
+      agreementNumber: `AGR-${Date.now().toString(36).toUpperCase()}`,
+      category: template.category, 
+      type: template.type, 
+      templateId: template.id,
+      assignedToType, 
+      assignedToId: assignedTo?.id || null, 
+      assignedToName: finalAssignedName,
+      status: "active", 
+      currentVersion: 1, 
+      currentFileUrl: uploaded.url,
+      filledData: placeholderData, 
+      effectiveDate: effectiveDate || null, 
+      expiryDate: expiryDate || null,
+      owner: profile?.name, 
+      createdBy: profile?.name,
+    });
+    
+    alert("৮) Firestore এ Agreement সংরক্ষিত হয়েছে, id: " + saved.id);
 
-  return doc.output("blob");
-}
+    await saveVersion(
+      COLLECTIONS.agreements, 
+      saved.id, 
+      { fileUrl: uploaded.url, filledData: placeholderData }, 
+      profile?.name, 
+      "প্রাথমিক তৈরি (Version 1)"
+    );
+    
+    alert("৯) Version history সংরক্ষিত হয়েছে — সব শেষ! ✅");
 
-export function downloadAgreementPDF(title, filledText, fileName = "agreement.pdf") {
-  const doc = new jsPDF({ unit: "pt", format: "a4" });
-  const pageWidth = doc.internal.pageSize.getWidth();
-  const margin = 50;
-  const maxWidth = pageWidth - margin * 2;
+    await logActivity(
+      profile?.id, 
+      profile?.name, 
+      "নতুন Agreement তৈরি", 
+      saved.id ? `${template.name} — ${finalAssignedName}` : ""
+    );
 
-  doc.setFontSize(16);
-  doc.setFont(undefined, "bold");
-  doc.text(title, margin, 60);
-
-  doc.setFontSize(11);
-  doc.setFont(undefined, "normal");
-  const lines = doc.splitTextToSize(filledText || "", maxWidth);
-
-  let y = 90;
-  const lineHeight = 16;
-  const pageHeight = doc.internal.pageSize.getHeight();
-  lines.forEach(line => {
-    if (y > pageHeight - margin) { doc.addPage(); y = margin; }
-    doc.text(line, margin, y);
-    y += lineHeight;
-  });
-
-  doc.save(fileName);
-}
+    onCreated();
+  } catch (e) {
+    alert("❌ ERROR ধরা পড়েছে: " + (e?.message || String(e)));
+    console.error(e);
+  }
+  
+  setSaving(false);
+};
