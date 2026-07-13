@@ -16,7 +16,6 @@ const MENU = [
   { key:"marketing",    label:"Marketing",     icon:"📣", perm:"marketing" },
   { key:"coursefinder", label:"Course Finder", icon:"🔗", perm:"coursefinder" },
   { key:"appointments", label:"Appointment",   icon:"📅", perm:"appointments" },
-  { key:"payments",     label:"Payments",      icon:"💳", perm:"payments" },
   { key:"accounts",     label:"Accounts",      icon:"💰", perm:"accounts" },
   { key:"finance",      label:"Finance",       icon:"🏦", perm:"accounts" },
   { key:"chat",         label:"Chat",          icon:"💬", perm:"chat" },
