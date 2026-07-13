@@ -234,6 +234,8 @@ export const DEFAULT_SETTINGS = {
       aggregator:     { viewOwnOnly:true,  canDownload:true, canEdit:false, canDelete:false },
       student:        { viewOwnOnly:true,  canDownload:true, canEdit:false, canDelete:false },
     },
+    branchTargets: {},
+    partnerOnboardTarget: 0,
   },
   agreementCategories: ["Student","Agent","Partner","University","Vendor","Employee"],
   agreementTypes: ["Service Agreement","Commission Agreement","MOU","NDA","Employment Contract","Franchise Agreement"],
