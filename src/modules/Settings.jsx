@@ -18,7 +18,7 @@ const PERM_LABELS = {
   appointments:"Appointment", payments:"Payments", accounts:"Accounts", chat:"Chat", blog:"Blog",
   settings:"Settings (এই পেজ)", seeAllBranches:"সব Branch দেখা", manageSalary:"Salary ব্যবস্থাপনা",
   manageCommission:"Commission ব্যবস্থাপনা", approveDocuments:"Document Approve", manageRoles:"Role/Permission বদল",
-  viewAgreements:"Agreement দেখা", seeReferralStatus:"Referral Student এর Status দেখা", manageAggregators:"Aggregator ব্যবস্থাপনা", viewCommissionSheet:"Commission Sheet দেখা",
+  viewAgreements:"Agreement دیکھا", seeReferralStatus:"Referral Student এর Status দেখা", manageAggregators:"Aggregator ব্যবস্থাপনা", viewCommissionSheet:"Commission Sheet দেখা",
 };
 const PERM_KEYS = Object.keys(PERM_LABELS);
 
@@ -68,6 +68,7 @@ export default function Settings({ themeKey }) {
         <button style={T(tab==="harness",C.purple)} onClick={()=>setTab("harness")}>🧪 Phase 2 Harness</button>
         <button style={T(tab==="agreementTpl","#E91E63")} onClick={()=>setTab("agreementTpl")}>📄 Agreement Templates</button>
         <button style={T(tab==="agreementAccess","#E91E63")} onClick={()=>setTab("agreementAccess")}>🔐 Agreement Access</button>
+        <button style={T(tab==="financeConfig","#4CAF50")} onClick={()=>setTab("financeConfig")}>💰 Finance Config</button>
       </div>
       {tab==="permissions" && canManageRoles && <PermissionsTab themeKey={themeKey} settings={settings} setSettings={setSettings}/>}
       {tab==="lists" && <ListsTab themeKey={themeKey} settings={settings} setSettings={setSettings}/>}
@@ -77,6 +78,7 @@ export default function Settings({ themeKey }) {
       {tab==="harness" && <Phase2Harness themeKey={themeKey}/>}
       {tab==="agreementTpl" && <AgreementTemplatesTab themeKey={themeKey} settings={settings}/>}
       {tab==="agreementAccess" && <AgreementAccessTab themeKey={themeKey} settings={settings} setSettings={setSettings}/>}
+      {tab==="financeConfig" && <FinanceConfigTab themeKey={themeKey} settings={settings} setSettings={setSettings}/>}
     </div>
   );
 }
@@ -823,6 +825,200 @@ function AgreementAccessTab({ themeKey, settings, setSettings }) {
           ))}
         </div>
       </div>
+    </div>
+  );
+}
+
+function FinanceConfigTab({ themeKey, settings, setSettings }) {
+  const C = THEMES[themeKey];
+  const inp = mkInp(C); const btn = mkBtn(C); const card = mkCard(C);
+  const { isAdmin } = useAuth();
+  const [toast, setToast] = useState(null);
+  const showToast = (msg) => { setToast(msg); setTimeout(()=>setToast(null),2500); };
+  const [section, setSection] = useState("feeTypes");
+
+  const feeTypes = settings?.feeTypes || [];
+  const [newFeeLabel, setNewFeeLabel] = useState("");
+  const [newFeeWorkflow, setNewFeeWorkflow] = useState("application");
+  const [dragIndex, setDragIndex] = useState(null);
+
+  const saveFeeTypes = async (updated) => {
+    const updatedSettings = { ...settings, feeTypes: updated };
+    setSettings(updatedSettings);
+    await saveSettings(updatedSettings);
+  };
+
+  const addFeeType = async () => {
+    if (!newFeeLabel.trim()) return;
+    const key = newFeeLabel.trim().toLowerCase().replace(/\s+/g,"_");
+    if (feeTypes.some(f=>f.key===key)) { showToast("⚠️ আগে থেকেই আছে"); return; }
+    await saveFeeTypes([...feeTypes, { key, label:newFeeLabel.trim(), workflow:newFeeWorkflow }]);
+    setNewFeeLabel("");
+    showToast(`✅ "${newFeeLabel.trim()}" যোগ হয়েছে`);
+  };
+
+  const removeFeeType = async (key) => {
+    await saveFeeTypes(feeTypes.filter(f=>f.key!==key));
+    showToast("🗑️ বাদ দেওয়া হয়েছে");
+  };
+
+  const onDragStart = (idx) => setDragIndex(idx);
+  const onDragOver = (e) => e.preventDefault();
+  const onDrop = async (idx) => {
+    if (dragIndex===null || dragIndex===idx) return;
+    const reordered = [...feeTypes];
+    const [moved] = reordered.splice(dragIndex, 1);
+    reordered.splice(idx, 0, moved);
+    setDragIndex(null);
+    await saveFeeTypes(reordered);
+    showToast("✅ ক্রম পরিবর্তন হয়েছে");
+  };
+
+  const currencies = settings?.financeCurrencies || [];
+  const [newCurrency, setNewCurrency] = useState("");
+  const addCurrency = async () => {
+    const c = newCurrency.trim().toUpperCase();
+    if (!c || currencies.includes(c)) return;
+    const updatedSettings = { ...settings, financeCurrencies: [...currencies, c] };
+    setSettings(updatedSettings);
+    await saveSettings(updatedSettings);
+    setNewCurrency("");
+    showToast(`✅ ${c} যোগ হয়েছে`);
+  };
+  const removeCurrency = async (c) => {
+    const updatedSettings = { ...settings, financeCurrencies: currencies.filter(x=>x!==c) };
+    setSettings(updatedSettings);
+    await saveSettings(updatedSettings);
+  };
+
+  const [selectedRole, setSelectedRole] = useState("admin");
+  const ac = settings?.financeConfig?.accessControl?.[selectedRole] || { canCreateItem:false, canRecordPayment:false, canVerify:false, canRefund:false, canManageConfig:false };
+  const ACCESS_LABELS = {
+    canCreateItem: "নতুন Fee/Financial Item তৈরি করতে পারবে",
+    canRecordPayment: "Payment রেকর্ড করতে পারবে",
+    canVerify: "Payment Verify/Reject করতে পারবে",
+    canRefund: "Refund/Adjustment দিতে পারবে",
+    canManageConfig: "Finance Config (এই পেজ) পরিবর্তন করতে পারবে",
+  };
+  const toggleAccess = async (key) => {
+    const updatedRole = { ...ac, [key]: !ac[key] };
+    const updatedSettings = {
+      ...settings,
+      financeConfig: { ...settings.financeConfig, accessControl: { ...settings.financeConfig?.accessControl, [selectedRole]: updatedRole } },
+    };
+    setSettings(updatedSettings);
+    await saveSettings(updatedSettings);
+    showToast("✅ আপডেট হয়েছে");
+  };
+
+  const gateway = settings?.financeConfig?.paymentGateway || { mode:"sandbox", provider:"SSLCommerz", apiKey:"", apiSecret:"" };
+  const [gatewayForm, setGatewayForm] = useState(gateway);
+  const saveGateway = async () => {
+    const updatedSettings = { ...settings, financeConfig: { ...settings.financeConfig, paymentGateway: gatewayForm } };
+    setSettings(updatedSettings);
+    await saveSettings(updatedSettings);
+    showToast("✅ Gateway config সংরক্ষিত হয়েছে");
+  };
+
+  if (!isAdmin) return <div style={{ ...card({ padding:30, textAlign:"center", color:C.muted }) }}>⛔ Finance Config শুধু Admin দেখতে/পরিবর্তন করতে পারবেন।</div>;
+
+  return (
+    <div>
+      {toast && <div style={{ position:"fixed", top:70, right:16, zIndex:9999, background:C.green, color:"#fff", borderRadius:10, padding:"11px 18px", fontWeight:700, fontSize:13 }}>{toast}</div>}
+
+      <div style={{ display:"flex", gap:6, flexWrap:"wrap", marginBottom:16 }}>
+        <button onClick={()=>setSection("feeTypes")} style={btn(C.green, section==="feeTypes", true)}>📋 Fee Types</button>
+        <button onClick={()=>setSection("access")} style={btn(C.green, section==="access", true)}>🔐 দায়িত্ব বণ্টন</button>
+        <button onClick={()=>setSection("gateway")} style={btn(C.green, section==="gateway", true)}>💳 Payment Gateway</button>
+      </div>
+
+      {section==="feeTypes" && (
+        <div>
+          <div style={{ ...card({ padding:16, marginBottom:14 }) }}>
+            <div style={{ fontWeight:700, fontSize:13, marginBottom:4 }}>📋 Fee Types (টেনে ক্রম বদলান)</div>
+            <div style={{ fontSize:11, color:C.muted, marginBottom:10 }}>নতুন Service Type (Add-on) এখানে যোগ করলেই সব জায়গায় (Finance tab, Dashboard) অটো available হবে — কোনো code পরিবর্তন লাগবে না।</div>
+            <div style={{ display:"flex", flexDirection:"column", gap:6, marginBottom:12 }}>
+              {feeTypes.map((f,idx)=>(
+                <div key={f.key} draggable onDragStart={()=>onDragStart(idx)} onDragOver={onDragOver} onDrop={()=>onDrop(idx)}
+                  style={{ display:"flex", alignItems:"center", gap:10, background:C.card2, borderRadius:8, padding:"8px 12px", cursor:"grab", border: dragIndex===idx?`1px dashed ${C.green}`:"1px solid transparent" }}>
+                  <span style={{ color:C.muted }}>⠿</span>
+                  <span style={{ flex:1, fontSize:13 }}>{f.label}</span>
+                  <span style={{ fontSize:10, background:`${C.accent2}18`, color:C.accent2, borderRadius:12, padding:"2px 8px" }}>{f.workflow}</span>
+                  <button onClick={()=>removeFeeType(f.key)} style={{ background:C.red, color:"#fff", border:"none", borderRadius:"50%", width:20, height:20, fontSize:11, cursor:"pointer" }}>✕</button>
+                </div>
+              ))}
+              {feeTypes.length===0 && <div style={{ fontSize:11, color:C.muted }}>কোনো Fee Type নেই।</div>}
+            </div>
+            <div style={{ display:"flex", gap:6, flexWrap:"wrap" }}>
+              <input value={newFeeLabel} onChange={e=>setNewFeeLabel(e.target.value)} placeholder="নতুন Fee Type নাম..." style={inp({ flex:1, minWidth:140 })}/>
+              <select value={newFeeWorkflow} onChange={e=>setNewFeeWorkflow(e.target.value)} style={inp({ width:130 })}>
+                <option value="application">Application</option>
+                <option value="visa">Visa</option>
+                <option value="other">Other</option>
+              </select>
+              <button onClick={addFeeType} style={btn(C.green,true,true)}>+ যোগ</button>
+            </div>
+          </div>
+
+          <div style={{ ...card({ padding:16 }) }}>
+            <div style={{ fontWeight:700, fontSize:13, marginBottom:10 }}>💱 Currencies</div>
+            <div style={{ display:"flex", gap:6, flexWrap:"wrap", marginBottom:10 }}>
+              {currencies.map(c=>(
+                <span key={c} style={{ display:"flex", alignItems:"center", gap:6, background:`${C.green}18`, color:C.green, borderRadius:20, padding:"4px 6px 4px 12px", fontSize:11, fontWeight:600 }}>
+                  {c}<button onClick={()=>removeCurrency(c)} style={{ background:C.red, color:"#fff", border:"none", borderRadius:"50%", width:16, height:16, fontSize:9, cursor:"pointer" }}>✕</button>
+                </span>
+              ))}
+            </div>
+            <div style={{ display:"flex", gap:6 }}>
+              <input value={newCurrency} onChange={e=>setNewCurrency(e.target.value)} placeholder="যেমন: JPY" style={inp({ width:120 })}/>
+              <button onClick={addCurrency} style={btn(C.green,true,true)}>+ যোগ</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {section==="access" && (
+        <div>
+          <div style={{ fontSize:11, color:C.muted, marginBottom:14 }}>যেকোনো role কে Finance এর নির্দিষ্ট দায়িত্ব দিন — dynamic, hard-coded না।</div>
+          <div style={{ display:"flex", gap:6, flexWrap:"wrap", marginBottom:14 }}>
+            {Object.entries(ROLES).map(([key,r])=>(
+              <button key={key} onClick={()=>setSelectedRole(key)} style={{ padding:"6px 12px", borderRadius:20, border:`1px solid ${selectedRole===key?r.color:C.border}`, background:selectedRole===key?r.color:"transparent", color:selectedRole===key?"#fff":C.text, fontSize:12, cursor:"pointer", fontFamily:"inherit", fontWeight:selectedRole===key?700:400 }}>{r.label}</button>
+            ))}
+          </div>
+          <div style={{ ...card({ padding:16 }) }}>
+            <div style={{ fontWeight:700, fontSize:14, marginBottom:12, color:ROLES[selectedRole]?.color }}>{ROLES[selectedRole]?.label} — Finance দায়িত্ব</div>
+            <div style={{ display:"flex", flexDirection:"column", gap:8 }}>
+              {Object.entries(ACCESS_LABELS).map(([key,label])=>(
+                <label key={key} style={{ display:"flex", gap:8, alignItems:"center", cursor:"pointer", fontSize:12, background:C.card2, borderRadius:8, padding:"9px 12px" }}>
+                  <input type="checkbox" checked={!!ac[key]} onChange={()=>toggleAccess(key)}/>
+                  {label}
+                </label>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {section==="gateway" && (
+        <div style={{ ...card({ padding:16 }) }}>
+          <div style={{ fontWeight:700, fontSize:13, marginBottom:4 }}>💳 Online Payment Gateway</div>
+          <div style={{ fontSize:11, color:C.muted, marginBottom:14 }}>এখন "Sandbox" mode এ demo checkout কাজ করে। ভবিষ্যতে সত্যিকারের API Key যোগ করে "Live" করলেই পুরো sistem automatically real gateway ব্যবহার করবে — কোনো code পরিবর্তন লাগবে না।</div>
+          <div style={{ display:"flex", gap:8, marginBottom:12 }}>
+            <button onClick={()=>setGatewayForm(p=>({...p,mode:"sandbox"}))} style={btn(C.yellow, gatewayForm.mode==="sandbox", true)}>🧪 Sandbox</button>
+            <button onClick={()=>setGatewayForm(p=>({...p,mode:"live"}))} style={btn(C.green, gatewayForm.mode==="live", true)}>🟢 Live</button>
+          </div>
+          {gatewayForm.mode==="live" && <div style={{ fontSize:11, color:C.orange, background:`${C.orange}12`, padding:"8px 10px", borderRadius:6, marginBottom:12 }}>🔵 Live mode এর জন্য Cloud Function (Blaze) প্রয়োজন — এখনো সংযুক্ত হয়নি।</div>}
+          <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:8, marginBottom:12 }}>
+            <div><div style={{ fontSize:10, color:C.muted, marginBottom:2 }}>Provider</div><input value={gatewayForm.provider} onChange={e=>setGatewayForm(p=>({...p,provider:e.target.value}))} style={inp()}/></div>
+            <div><div style={{ fontSize:10, color:C.muted, marginBottom:2 }}>API Key</div><input type="password" value={gatewayForm.apiKey} onChange={e=>setGatewayForm(p=>({...p,apiKey:e.target.value}))} style={inp()}/></div>
+          </div>
+          <div style={{ marginBottom:12 }}>
+            <div style={{ fontSize:10, color:C.muted, marginBottom:2 }}>API Secret</div>
+            <input type="password" value={gatewayForm.apiSecret} onChange={e=>setGatewayForm(p=>({...p,apiSecret:e.target.value}))} style={inp()}/>
+          </div>
+          <button onClick={saveGateway} style={btn(C.green,true)}>✅ Save</button>
+        </div>
+      )}
     </div>
   );
 }
