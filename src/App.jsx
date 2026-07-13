@@ -17,7 +17,8 @@ import Scholarships from "./modules/Scholarships";
 import Marketing from "./modules/Marketing";
 import CourseFinder from "./modules/CourseFinder";
 import Appointments from "./modules/Appointments";
-import Payments from "./modules/Payments";
+// Payments.jsx এখন ব্যবহার হয় না — এর সব logic Finance এ merge হয়েছে (financeCore.js +
+// FinanceDashboard.jsx + FinanceTimeline.jsx)। ফাইল মুছে ফেলা হয়নি (no-delete policy)।
 import Accounts from "./modules/Accounts";
 import FinanceDashboard from "./modules/FinanceDashboard";
 import Chat from "./modules/Chat";
@@ -79,7 +80,6 @@ function Dashboards({ themeKey, setThemeKey }) {
       {active==="marketing" && <Marketing themeKey={themeKey} />}
       {active==="coursefinder" && <CourseFinder themeKey={themeKey} />}
       {active==="appointments" && <Appointments themeKey={themeKey} />}
-      {active==="payments" && <Payments themeKey={themeKey} />}
       {active==="accounts" && <Accounts themeKey={themeKey} />}
       {active==="finance" && <FinanceDashboard themeKey={themeKey} />}
       {active==="chat" && <Chat themeKey={themeKey} />}
