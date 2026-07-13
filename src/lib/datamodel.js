@@ -251,12 +251,24 @@ export const DEFAULT_SETTINGS = {
     { key:"airport_pickup", label:"Airport Pickup", workflow:"other" },
     { key:"courier", label:"Courier", workflow:"other" },
     { key:"other_services", label:"Other Services", workflow:"other" },
+    { key:"service_charge", label:"Service Charge", workflow:"application" },
+    { key:"file_open_fee", label:"File Open Fee", workflow:"application" },
   ],
   financeCurrencies: ["BDT","USD","GBP","CAD","AUD","EUR"],
+  financeConfig: {
+    accessControl: {
+      admin:          { canCreateItem:true,  canRecordPayment:true,  canVerify:true,  canRefund:true,  canManageConfig:true  },
+      branch_manager: { canCreateItem:true,  canRecordPayment:true,  canVerify:true,  canRefund:true,  canManageConfig:false },
+      team_member:    { canCreateItem:true,  canRecordPayment:true,  canVerify:false, canRefund:false, canManageConfig:false },
+      intern:         { canCreateItem:false, canRecordPayment:false, canVerify:false, canRefund:false, canManageConfig:false },
+      partner:        { canCreateItem:false, canRecordPayment:false, canVerify:false, canRefund:false, canManageConfig:false },
+      aggregator:     { canCreateItem:false, canRecordPayment:false, canVerify:false, canRefund:false, canManageConfig:false },
+      student:        { canCreateItem:false, canRecordPayment:true,  canVerify:false, canRefund:false, canManageConfig:false },
+    },
+    paymentGateway: { mode: "sandbox", provider: "SSLCommerz", apiKey: "", apiSecret: "" },
+  },
   agreementCategories: ["Student","Agent","Partner","University","Vendor","Employee"],
   agreementTypes: ["Service Agreement","Commission Agreement","MOU","NDA","Employment Contract","Franchise Agreement"],
-  
-  financeConfig: { enabled: true },
   universalDocDefs: [
     { key:"passport", label:"Passport", universal:true },
     { key:"photo", label:"Photograph", universal:true },
