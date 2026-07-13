@@ -9,6 +9,7 @@ import {
   nowISO, fmtDate, fmtDateTime,
 } from "../lib/datamodel";
 import DocumentWorkflow from "./DocumentWorkflow";
+import FinanceTimeline from "./FinanceTimeline";
 
 export default function Clients({ themeKey }) {
   const C = THEMES[themeKey];
@@ -106,6 +107,7 @@ export default function Clients({ themeKey }) {
 function ClientDetail({ themeKey, client, setOpen, team, branches, allTasks, aggregators, profile, canApprove, isStudent, isAdmin, reload, cName, bName, showToast }) {
   const C = THEMES[themeKey];
   const inp = mkInp(C); const btn = mkBtn(C); const card = mkCard(C);
+  const { settings: settingsForFinance } = useAuth();
 
   const [local, setLocal] = useState(() => ({
     ...client,
@@ -375,8 +377,8 @@ function ClientDetail({ themeKey, client, setOpen, team, branches, allTasks, agg
       )}
 
       <div style={{ display:"flex", gap:4, marginBottom:12, flexWrap:"wrap" }}>
-        {[["application",`📄 Application ${appPct}%`],["visa",`🛂 Visa ${visaPct}%`],["chat","💬 Chat/Notes"],["task","🗂️ Tasks"],["team","👥 Team"],["moreapps","➕ অন্যান্য University"]].map(([k,l])=>(
-          !((k==="team"||k==="moreapps") && isStudent) && <button key={k} onClick={()=>setTab(k)} style={btn(k==="visa"?C.green:k==="chat"?C.yellow:k==="task"?C.purple:k==="team"?C.orange:k==="moreapps"?"#8B5CF6":C.accent2, tab===k, true)}>{l}</button>
+        {[["application",`📄 Application ${appPct}%`],["visa",`🛂 Visa ${visaPct}%`],["finance","💰 Finance"],["chat","💬 Chat/Notes"],["task","🗂️ Tasks"],["team","👥 Team"],["moreapps","➕ অন্যান্য University"]].map(([k,l])=>(
+          !((k==="team"||k==="moreapps") && isStudent) && <button key={k} onClick={()=>setTab(k)} style={btn(k==="visa"?C.green:k==="finance"?"#4CAF50":k==="chat"?C.yellow:k==="task"?C.purple:k==="team"?C.orange:k==="moreapps"?"#8B5CF6":C.accent2, tab===k, true)}>{l}</button>
         ))}
       </div>
 
@@ -397,6 +399,10 @@ function ClientDetail({ themeKey, client, setOpen, team, branches, allTasks, agg
           </div>
           <DocumentWorkflow themeKey={themeKey} docs={local.visaDocs} onChange={setVisaDocs} canApprove={canApprove} isStudent={isStudent} profile={profile} collName={COLLECTIONS.clients} recordId={client.id}/>
         </div>
+      )}
+
+      {tab==="finance" && (
+        <FinanceTimeline themeKey={themeKey} studentId={client.id} settings={settingsForFinance} canManage={!isStudent}/>
       )}
 
       {tab==="chat" && (
