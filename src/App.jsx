@@ -19,6 +19,7 @@ import CourseFinder from "./modules/CourseFinder";
 import Appointments from "./modules/Appointments";
 import Payments from "./modules/Payments";
 import Accounts from "./modules/Accounts";
+import FinanceDashboard from "./modules/FinanceDashboard";
 import Chat from "./modules/Chat";
 import Settings from "./modules/Settings";
 import Aggregators from "./modules/Aggregators";
@@ -80,6 +81,7 @@ function Dashboards({ themeKey, setThemeKey }) {
       {active==="appointments" && <Appointments themeKey={themeKey} />}
       {active==="payments" && <Payments themeKey={themeKey} />}
       {active==="accounts" && <Accounts themeKey={themeKey} />}
+      {active==="finance" && <FinanceDashboard themeKey={themeKey} />}
       {active==="chat" && <Chat themeKey={themeKey} />}
       {active==="settings" && <Settings themeKey={themeKey} />}
       {active==="aggregators" && <Aggregators themeKey={themeKey} />}
