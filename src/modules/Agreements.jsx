@@ -2,7 +2,7 @@
 import { useState, useEffect } from "react";
 import { useAuth } from "../contexts/AuthContext";
 import { THEMES, mkInp, mkBtn, mkCard } from "../lib/theme";
-import { getAll, add, update, uploadFile, logActivity } from "../lib/firestore-helpers";
+import { getAll, add, update, uploadFile, logActivity, saveSettings } from "../lib/firestore-helpers";
 import { COLLECTIONS, nowISO, fmtDate, fmtDateTime } from "../lib/datamodel";
 import { fillTemplate, extractPlaceholders, generateAgreementPDF } from "../lib/agreementEngine";
 import { saveVersion, getVersionHistory } from "../lib/versionControl";
@@ -20,8 +20,7 @@ const DEFAULT_AGREEMENT_ACCESS = {
 export default function Agreements({ themeKey }) {
   const C = THEMES[themeKey];
   const inp = mkInp(C); const btn = mkBtn(C); const card = mkCard(C);
-  const { profile, isAdmin, isBranchManager, can, role, settings } = useAuth();
-  
+  const { profile, isAdmin, isBranchManager, can, role, settings, setSettings } = useAuth();
   const accessControl = settings?.agreementConfig?.accessControl?.[role] || DEFAULT_AGREEMENT_ACCESS[role] || { viewOwnOnly:true, canDownload:true, canEdit:false, canDelete:false };
   const canManage = isAdmin || isBranchManager || can("manageAgreements") || accessControl.canEdit;
 
@@ -30,6 +29,8 @@ export default function Agreements({ themeKey }) {
   const [templates, setTemplates] = useState([]);
   const [clients, setClients] = useState([]);
   const [profiles, setProfiles] = useState([]);
+  const [branches, setBranches] = useState([]);
+  const [viewMode, setViewMode] = useState("list");
   const [toast, setToast] = useState(null);
   const showToast = (msg,type="ok") => { setToast({msg,type}); setTimeout(()=>setToast(null),3000); };
 
@@ -42,14 +43,15 @@ export default function Agreements({ themeKey }) {
   const [historyEntries, setHistoryEntries] = useState([]);
 
   const reload = async () => {
-    const [ag, tpl, cl, pf] = await Promise.all([
+    const [ag, tpl, cl, pf, br] = await Promise.all([
       getAll(COLLECTIONS.agreements), getAll(COLLECTIONS.agreementTemplates),
-      getAll(COLLECTIONS.clients), getAll(COLLECTIONS.profiles),
+      getAll(COLLECTIONS.clients), getAll(COLLECTIONS.profiles), getAll(COLLECTIONS.branches),
     ]);
     setAgreements(ag.filter(a=>!a.archived));
     setTemplates(tpl.filter(t=>!t.archived));
     setClients(cl.filter(c=>!c.archived));
     setProfiles(pf);
+    setBranches(br.filter(b=>!b.archived));
     setLoading(false);
   };
   useEffect(()=>{ reload(); }, []);
@@ -117,6 +119,15 @@ export default function Agreements({ themeKey }) {
         <KPI C={C} label="📊 এই মাসে তৈরি" value={thisMonthSigned} color="#E91E63"/>
       </div>
 
+      <div style={{ display:"flex", gap:6, marginBottom:14 }}>
+        <button onClick={()=>setViewMode("list")} style={btn("#E91E63", viewMode==="list")}>📄 List</button>
+        <button onClick={()=>setViewMode("analytics")} style={btn("#E91E63", viewMode==="analytics")}>📊 Analytics</button>
+      </div>
+
+      {viewMode==="analytics" ? (
+        <AgreementAnalytics themeKey={themeKey} agreements={visibleAgreements} branches={branches} settings={settings} setSettings={setSettings} isAdmin={isAdmin}/>
+      ) : (
+      <>
       <div style={{ ...card({ padding:12, marginBottom:14, display:"flex", gap:8, flexWrap:"wrap", alignItems:"center" }) }}>
         <input value={search} onChange={e=>setSearch(e.target.value)} placeholder="🔍 নাম/Assigned To/Agreement No..." style={inp({ flex:1, minWidth:160 })}/>
         <select value={typeFilter} onChange={e=>setTypeFilter(e.target.value)} style={inp({ width:130 })}>
@@ -171,6 +182,8 @@ export default function Agreements({ themeKey }) {
         })}
         {filtered.length===0 && <div style={{ ...card({ padding:40, textAlign:"center", color:C.muted }) }}>কোনো Agreement পাওয়া যায়নি।</div>}
       </div>
+      </>
+      )}
 
       {historyFor && (
         <div onClick={()=>setHistoryFor(null)} style={{ position:"fixed", inset:0, zIndex:9999, background:"rgba(0,0,0,0.7)", display:"flex", alignItems:"center", justifyContent:"center", padding:16 }}>
@@ -246,6 +259,9 @@ function NewAgreementModal({ themeKey, templates, clients, profiles, profile, on
     setSaving(true);
     try {
       const finalAssignedName = assignedTo?.name || assignedToQuery.trim();
+      const linkedClient = assignedToType === "Student" ? clients.find(c=>c.id===assignedTo?.id) : null;
+      const studentCountry = linkedClient?.country || null;
+      const studentBranchId = linkedClient?.branchId || null;
 
       if (mode === "upload") {
         if (!uploadFile_) { alert("একটা ফাইল নির্বাচন করুন"); setSaving(false); return; }
@@ -255,6 +271,7 @@ function NewAgreementModal({ themeKey, templates, clients, profiles, profile, on
           agreementNumber: `AGR-${Date.now().toString(36).toUpperCase()}`,
           category: directCategory, type: directType, templateId: null,
           assignedToType, assignedToId: assignedTo?.id||null, assignedToName: finalAssignedName,
+          studentCountry, branchId: studentBranchId,
           status: "active", currentVersion: 1, currentFileUrl: uploaded.url,
           filledData: null, effectiveDate: effectiveDate||null, expiryDate: expiryDate||null,
           owner: profile?.name, createdBy: profile?.name,
@@ -277,6 +294,7 @@ function NewAgreementModal({ themeKey, templates, clients, profiles, profile, on
         agreementNumber: `AGR-${Date.now().toString(36).toUpperCase()}`,
         category: template.category, type: template.type, templateId: template.id,
         assignedToType, assignedToId: assignedTo?.id||null, assignedToName: finalAssignedName,
+        studentCountry, branchId: studentBranchId,
         status: "active", currentVersion: 1, currentFileUrl: uploaded.url,
         filledData: placeholderData, effectiveDate: effectiveDate||null, expiryDate: expiryDate||null,
         owner: profile?.name, createdBy: profile?.name,
@@ -385,6 +403,164 @@ function NewAgreementModal({ themeKey, templates, clients, profiles, profile, on
             </div>
           </div>
         )}
+      </div>
+    </div>
+  );
+}
+
+function AgreementAnalytics({ themeKey, agreements, branches, settings, setSettings, isAdmin }) {
+  const C = THEMES[themeKey];
+  const inp = mkInp(C); const btn = mkBtn(C); const card = mkCard(C);
+  const [selectedMonth, setSelectedMonth] = useState(() => {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,"0")}`;
+  });
+  const [toast, setToast] = useState(null);
+  const showToast = (msg) => { setToast(msg); setTimeout(()=>setToast(null),2500); };
+
+  const monthAgreements = agreements.filter(a => a.createdAt && a.createdAt.slice(0,7) === selectedMonth);
+
+  const categoryCounts = {};
+  monthAgreements.forEach(a => { categoryCounts[a.category||"Other"] = (categoryCounts[a.category||"Other"]||0)+1; });
+
+  const studentAgreements = monthAgreements.filter(a=>a.category==="Student");
+  const countryCounts = {};
+  studentAgreements.forEach(a => { const c = a.studentCountry||"অজানা"; countryCounts[c] = (countryCounts[c]||0)+1; });
+
+  const branchTargets = settings?.agreementConfig?.branchTargets || {};
+  const branchActual = {};
+  studentAgreements.forEach(a => { if (a.branchId) branchActual[a.branchId] = (branchActual[a.branchId]||0)+1; });
+
+  const [editingTargetFor, setEditingTargetFor] = useState(null);
+  const [targetInput, setTargetInput] = useState("");
+
+  const saveTarget = async (branchId) => {
+    const num = Number(targetInput)||0;
+    const updatedSettings = {
+      ...settings,
+      agreementConfig: { ...settings.agreementConfig, branchTargets: { ...branchTargets, [branchId]: num } },
+    };
+    setSettings(updatedSettings);
+    await saveSettings(updatedSettings);
+    setEditingTargetFor(null);
+    showToast("✅ Target সেভ হয়েছে");
+  };
+
+  const partnerAgreements = monthAgreements.filter(a=>a.category==="Partner");
+  const partnerTarget = settings?.agreementConfig?.partnerOnboardTarget || 0;
+  const [editingPartnerTarget, setEditingPartnerTarget] = useState(false);
+  const [partnerTargetInput, setPartnerTargetInput] = useState(String(partnerTarget));
+  const savePartnerTarget = async () => {
+    const num = Number(partnerTargetInput)||0;
+    const updatedSettings = { ...settings, agreementConfig: { ...settings.agreementConfig, partnerOnboardTarget: num } };
+    setSettings(updatedSettings);
+    await saveSettings(updatedSettings);
+    setEditingPartnerTarget(false);
+    showToast("✅ Target সেভ হয়েছে");
+  };
+
+  const monthTrend = [];
+  for (let i=5; i>=0; i--) {
+    const d = new Date(); d.setMonth(d.getMonth()-i);
+    const key = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}`;
+    const count = agreements.filter(a=>a.createdAt && a.createdAt.slice(0,7)===key).length;
+    monthTrend.push({ key, count, label: d.toLocaleDateString("en-GB",{month:"short"}) });
+  }
+  const maxTrend = Math.max(...monthTrend.map(m=>m.count), 1);
+
+  return (
+    <div>
+      {toast && <div style={{ position:"fixed", top:70, right:16, zIndex:9999, background:"#E91E63", color:"#fff", borderRadius:10, padding:"11px 18px", fontWeight:700, fontSize:13 }}>{toast}</div>}
+
+      <div style={{ ...card({ padding:12, marginBottom:14 }) }}>
+        <div style={{ fontSize:11, color:C.muted, marginBottom:4 }}>মাস নির্বাচন করুন</div>
+        <input type="month" value={selectedMonth} onChange={e=>setSelectedMonth(e.target.value)} style={inp({ maxWidth:200 })}/>
+      </div>
+
+      <div style={{ ...card({ padding:16, marginBottom:14 }) }}>
+        <div style={{ fontWeight:700, fontSize:13, marginBottom:10 }}>📋 Category অনুযায়ী ({monthAgreements.length}টি এই মাসে)</div>
+        <div style={{ display:"flex", flexDirection:"column", gap:6 }}>
+          {Object.entries(categoryCounts).map(([cat,count])=>(
+            <div key={cat} style={{ display:"flex", justifyContent:"space-between", background:C.card2, borderRadius:8, padding:"7px 12px", fontSize:12 }}>
+              <span>{cat}</span><b>{count}</b>
+            </div>
+          ))}
+          {Object.keys(categoryCounts).length===0 && <div style={{ fontSize:12, color:C.muted }}>এই মাসে কোনো Agreement নেই।</div>}
+        </div>
+      </div>
+
+      <div style={{ ...card({ padding:16, marginBottom:14 }) }}>
+        <div style={{ fontWeight:700, fontSize:13, marginBottom:10 }}>🎓 Student — Country অনুযায়ী ({studentAgreements.length}টি)</div>
+        <div style={{ display:"flex", flexDirection:"column", gap:6 }}>
+          {Object.entries(countryCounts).map(([country,count])=>(
+            <div key={country} style={{ display:"flex", justifyContent:"space-between", background:C.card2, borderRadius:8, padding:"7px 12px", fontSize:12 }}>
+              <span>🌍 {country}</span><b>{count}</b>
+            </div>
+          ))}
+          {Object.keys(countryCounts).length===0 && <div style={{ fontSize:12, color:C.muted }}>এই মাসে কোনো Student Agreement নেই।</div>}
+        </div>
+      </div>
+
+      <div style={{ ...card({ padding:16, marginBottom:14 }) }}>
+        <div style={{ fontWeight:700, fontSize:13, marginBottom:4 }}>🏢 Branch-wise Student Onboarding</div>
+        <div style={{ fontSize:11, color:C.muted, marginBottom:10 }}>Agreement থেকে বোঝা যাবে প্রতি ব্রাঞ্চে target অনুযায়ী কেমন onboard হচ্ছে।</div>
+        <div style={{ display:"flex", flexDirection:"column", gap:10 }}>
+          {branches.map(b=>{
+            const actual = branchActual[b.id]||0;
+            const target = branchTargets[b.id]||0;
+            const pct = target>0 ? Math.min(100, Math.round(actual/target*100)) : 0;
+            return (
+              <div key={b.id} style={{ background:C.card2, borderRadius:8, padding:"10px 12px" }}>
+                <div style={{ display:"flex", justifyContent:"space-between", fontSize:12, marginBottom:6 }}>
+                  <span style={{ fontWeight:600 }}>{b.name}</span>
+                  <span>{actual}{target>0 && ` / ${target}`} {target>0 && `(${pct}%)`}</span>
+                </div>
+                {target>0 && (
+                  <div style={{ height:6, background:C.border, borderRadius:3, marginBottom:6 }}>
+                    <div style={{ height:"100%", width:`${pct}%`, background: pct>=100?C.green:pct>=50?C.yellow:C.red, borderRadius:3 }}/>
+                  </div>
+                )}
+                {isAdmin && (editingTargetFor===b.id ? (
+                  <div style={{ display:"flex", gap:6 }}>
+                    <input type="number" value={targetInput} onChange={e=>setTargetInput(e.target.value)} style={inp({ width:80 })}/>
+                    <button onClick={()=>saveTarget(b.id)} style={btn(C.green,true,true)}>Save</button>
+                  </div>
+                ) : (
+                  <button onClick={()=>{ setEditingTargetFor(b.id); setTargetInput(String(target)); }} style={btn(C.accent2,false,true)}>🎯 Target সেট করুন</button>
+                ))}
+              </div>
+            );
+          })}
+          {branches.length===0 && <div style={{ fontSize:12, color:C.muted }}>কোনো Branch নেই।</div>}
+        </div>
+      </div>
+
+      <div style={{ ...card({ padding:16, marginBottom:14 }) }}>
+        <div style={{ fontWeight:700, fontSize:13, marginBottom:8 }}>🤝 Partner Onboarding এই মাসে</div>
+        <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", marginBottom:8 }}>
+          <span style={{ fontSize:20, fontWeight:800, color:"#E91E63" }}>{partnerAgreements.length}{partnerTarget>0 && <span style={{ fontSize:13, color:C.muted, fontWeight:400 }}> / {partnerTarget}</span>}</span>
+        </div>
+        {isAdmin && (editingPartnerTarget ? (
+          <div style={{ display:"flex", gap:6 }}>
+            <input type="number" value={partnerTargetInput} onChange={e=>setPartnerTargetInput(e.target.value)} style={inp({ width:100 })}/>
+            <button onClick={savePartnerTarget} style={btn(C.green,true,true)}>Save</button>
+          </div>
+        ) : (
+          <button onClick={()=>{ setEditingPartnerTarget(true); setPartnerTargetInput(String(partnerTarget)); }} style={btn(C.accent2,false,true)}>🎯 Target সেট করুন</button>
+        ))}
+      </div>
+
+      <div style={{ ...card({ padding:16 }) }}>
+        <div style={{ fontWeight:700, fontSize:13, marginBottom:14 }}>📈 গত ৬ মাসের Trend (সব Category মিলিয়ে)</div>
+        <div style={{ display:"flex", gap:8, alignItems:"flex-end", height:110 }}>
+          {monthTrend.map(m=>(
+            <div key={m.key} style={{ flex:1, display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"flex-end", height:"100%" }}>
+              <div style={{ fontSize:11, fontWeight:700, marginBottom:3 }}>{m.count}</div>
+              <div style={{ width:"70%", height:`${Math.max(4,(m.count/maxTrend)*70)}px`, background:"#E91E63", borderRadius:"3px 3px 0 0" }}/>
+              <div style={{ fontSize:10, color:C.muted, marginTop:5 }}>{m.label}</div>
+            </div>
+          ))}
+        </div>
       </div>
     </div>
   );
