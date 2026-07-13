@@ -18,6 +18,7 @@ const MENU = [
   { key:"appointments", label:"Appointment",   icon:"📅", perm:"appointments" },
   { key:"payments",     label:"Payments",      icon:"💳", perm:"payments" },
   { key:"accounts",     label:"Accounts",      icon:"💰", perm:"accounts" },
+  { key:"finance",      label:"Finance",       icon:"🏦", perm:"accounts" },
   { key:"chat",         label:"Chat",          icon:"💬", perm:"chat" },
   { key:"blog",         label:"Blog",          icon:"📝", perm:"blog" },
   { key:"aggregators",  label:"Aggregators",   icon:"🏛️", perm:"manageAggregators" },
