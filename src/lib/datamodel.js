@@ -199,7 +199,9 @@ export const COLLECTIONS = {
   aggregatorCommissions: "aggregatorCommissions",
   documentVersions: "documentVersions",
   communicationThreads: "communicationThreads", 
-  agreementTemplates: "agreementTemplates", 
+  agreementTemplates: "agreementTemplates", // Phase 3 — Template Engine
+  financialItems: "financialItems", // Phase 4 — Finance Core (Unified Financial Item)
+  financialLedger: "financialLedger", // Phase 4 — Append-only Ledger
 };
 
 export const DEFAULT_SETTINGS = {
@@ -237,6 +239,20 @@ export const DEFAULT_SETTINGS = {
     branchTargets: {},
     partnerOnboardTarget: 0,
   },
+
+  feeTypes: [
+    { key:"application_fee", label:"Application Fee", workflow:"application" },
+    { key:"tuition_fee", label:"Tuition Fee", workflow:"application" },
+    { key:"visa_fee", label:"Visa Fee", workflow:"visa" },
+    { key:"medical_fee", label:"Medical Fee", workflow:"visa" },
+    { key:"insurance", label:"Insurance", workflow:"visa" },
+    { key:"embassy_fee", label:"Embassy Fee", workflow:"visa" },
+    { key:"accommodation", label:"Accommodation", workflow:"other" },
+    { key:"airport_pickup", label:"Airport Pickup", workflow:"other" },
+    { key:"courier", label:"Courier", workflow:"other" },
+    { key:"other_services", label:"Other Services", workflow:"other" },
+  ],
+  financeCurrencies: ["BDT","USD","GBP","CAD","AUD","EUR"],
   agreementCategories: ["Student","Agent","Partner","University","Vendor","Employee"],
   agreementTypes: ["Service Agreement","Commission Agreement","MOU","NDA","Employment Contract","Franchise Agreement"],
   
@@ -255,7 +271,7 @@ export const DEFAULT_SETTINGS = {
     UK: ["Valid Passport","CAS Letter","Financial Proof","TB Test","Visa Application Form"],
     USA: ["Valid Passport","I-20 Form","SEVIS Fee Receipt","DS-160 Form","Financial Proof"],
     Canada: ["Valid Passport","Letter of Acceptance","GIC Proof","Medical Exam","Biometrics"],
-    Australia: ["Valid Passport","COE","GTE Statement","OSHC Proof","Financial Proof"],
+    Australia: ["Valid Passport","COE","GTE Statement","OSSHC Proof","Financial Proof"],
     Germany: ["Valid Passport","Blocked Account Proof","University Admission","Health Insurance"],
     Korea: ["Valid Passport","Certificate of Admission","Financial Proof","Health Check"],
     Other: ["Valid Passport","University Admission Letter","Financial Proof"],
