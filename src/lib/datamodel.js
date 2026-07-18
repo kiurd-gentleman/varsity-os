@@ -92,10 +92,10 @@ export const DOC_STATUS = {
 };
 
 export const DEFAULT_APP_DOCS = [
-  { name:"Passport", note:"সব পাতা স্পষ্ট, মেয়াদ কমপক্ষে ৬ মাস থাকতে হবে।", required:true },
+  { name:"Passport", note:"সব পাতা স্পষ্ট, মেয়াদ কমপক্ষে ৬ মাস থাকতে হবে।", required:true },
   { name:"Academic Transcripts", note:"সব সেমিস্টার/বছরের নম্বরপত্র, attested।", required:true },
   { name:"Certificates", note:"SSC, HSC/সমমান সব সার্টিফিকেট।", required:true },
-  { name:"IELTS/English Test", note:"বৈধ score report, মেয়াদ ২ বছরের মধ্যে।", required:true },
+  { name:"IELTS/English Test", note:"বৈধ score report, মেয়াদ ২ বছরের মধ্যে।", required:true },
   { name:"Statement of Purpose (SOP)", note:"কেন এই কোর্স/university — ৫০০-১০০০ শব্দ।", required:true },
   { name:"Recommendation Letters", note:"২টি — শিক্ষক/নিয়োগকর্তার কাছ থেকে।", required:false },
   { name:"CV/Resume", note:"সর্বশেষ, ১-২ পাতা।", required:false },
@@ -103,7 +103,7 @@ export const DEFAULT_APP_DOCS = [
 ];
 
 export const DEFAULT_VISA_DOCS = [
-  { name:"Valid Passport", note:"মেয়াদ পুরো কোর্স সময় + ৬ মাস।", required:true },
+  { name:"Valid Passport", note:"মেয়াদ পুরো কোর্স সময় + ৬ মাস।", required:true },
   { name:"CAS/COE/Offer Letter", note:"University থেকে official।", required:true },
   { name:"Financial Proof", note:"ব্যাংক ব্যালেন্স/loan/sponsor।", required:true },
   { name:"Tuition Payment Proof", note:"প্রথম কিস্তি/deposit রসিদ।", required:true },
@@ -201,6 +201,7 @@ export const COLLECTIONS = {
   communicationThreads: "communicationThreads", 
   agreementTemplates: "agreementTemplates", // Phase 3 — Template Engine
   studentDocuments: "studentDocuments", // Phase 5 — SSOT Universal Document store
+  courseRankings: "courseRankings", // Phase 6 — Priority Ranking Engine
   financialItems: "financialItems", // Phase 4 — Finance Core (Unified Financial Item)
   financialLedger: "financialLedger", // Phase 4 — Append-only Ledger
 };
