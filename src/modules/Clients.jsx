@@ -10,6 +10,7 @@ import {
 } from "../lib/datamodel";
 import DocumentWorkflow from "./DocumentWorkflow";
 import FinanceTimeline from "./FinanceTimeline";
+import DocumentEngine from "./DocumentEngine";
 
 export default function Clients({ themeKey }) {
   const C = THEMES[themeKey];
@@ -385,7 +386,9 @@ function ClientDetail({ themeKey, client, setOpen, team, branches, allTasks, agg
       {tab==="application" && (
         <div>
           <StageBar themeKey={themeKey} stages={APPLICATION_STAGES} current={local.applicationStage} onSet={(v)=>setStage("app",v)} canEdit={!isStudent} color={C.accent2}/>
-          <div style={{ fontWeight:700, fontSize:13, margin:"14px 0 8px" }}>📄 Application Documents</div>
+          <div style={{ fontWeight:700, fontSize:13, margin:"14px 0 8px" }}>🌐 Universal Documents</div>
+          <DocumentEngine themeKey={themeKey} studentId={client.id} applicationId={local.applicationId} settings={settingsForFinance} canManage={!isStudent}/>
+          <div style={{ fontWeight:700, fontSize:13, margin:"14px 0 8px" }}>📄 Application Documents (University/Course-specific)</div>
           <DocumentWorkflow themeKey={themeKey} docs={local.appDocs} onChange={setAppDocs} canApprove={canApprove} isStudent={isStudent} profile={profile} collName={COLLECTIONS.clients} recordId={client.id}/>
         </div>
       )}
@@ -393,6 +396,8 @@ function ClientDetail({ themeKey, client, setOpen, team, branches, allTasks, agg
       {tab==="visa" && (
         <div>
           <StageBar themeKey={themeKey} stages={VISA_STAGES} current={local.visaStage} onSet={(v)=>setStage("visa",v)} canEdit={!isStudent} color={C.green}/>
+          <div style={{ fontWeight:700, fontSize:13, margin:"14px 0 8px" }}>🌐 Universal Documents</div>
+          <DocumentEngine themeKey={themeKey} studentId={client.id} applicationId={local.applicationId} settings={settingsForFinance} canManage={!isStudent}/>
           <div style={{ display:"flex", justifyContent:"space-between", alignItems:"center", margin:"14px 0 8px" }}>
             <div style={{ fontWeight:700, fontSize:13 }}>🛂 Visa Documents ({local.country})</div>
             <span style={{ fontSize:10, color:C.orange, background:`${C.orange}18`, padding:"3px 9px", borderRadius:6 }}>🔵 AI country-checklist Blaze এ</span>
