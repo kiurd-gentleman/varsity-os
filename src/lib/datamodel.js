@@ -200,6 +200,7 @@ export const COLLECTIONS = {
   documentVersions: "documentVersions",
   communicationThreads: "communicationThreads", 
   agreementTemplates: "agreementTemplates", // Phase 3 — Template Engine
+  studentDocuments: "studentDocuments", // Phase 5 — SSOT Universal Document store
   financialItems: "financialItems", // Phase 4 — Finance Core (Unified Financial Item)
   financialLedger: "financialLedger", // Phase 4 — Append-only Ledger
 };
@@ -270,14 +271,14 @@ export const DEFAULT_SETTINGS = {
   agreementCategories: ["Student","Agent","Partner","University","Vendor","Employee"],
   agreementTypes: ["Service Agreement","Commission Agreement","MOU","NDA","Employment Contract","Franchise Agreement"],
   universalDocDefs: [
-    { key:"passport", label:"Passport", universal:true },
-    { key:"photo", label:"Photograph", universal:true },
-    { key:"academic_transcripts", label:"Academic Transcripts", universal:true },
-    { key:"english_test", label:"IELTS/English Test", universal:true },
-    { key:"cv", label:"CV/Resume", universal:false },
-    { key:"sop", label:"Statement of Purpose (SOP)", universal:false },
-    { key:"recommendation_letters", label:"Recommendation Letters", universal:false },
-    { key:"bank_statement", label:"Bank Statement", universal:false },
+    { key:"passport", label:"Passport", universal:true, sampleFileUrl:"", suggestionMessages:[] },
+    { key:"photo", label:"Photograph", universal:true, sampleFileUrl:"", suggestionMessages:[] },
+    { key:"academic_transcripts", label:"Academic Transcripts", universal:true, sampleFileUrl:"", suggestionMessages:[] },
+    { key:"english_test", label:"IELTS/English Test", universal:true, sampleFileUrl:"", suggestionMessages:[] },
+    { key:"cv", label:"CV/Resume", universal:false, sampleFileUrl:"", suggestionMessages:[] },
+    { key:"sop", label:"Statement of Purpose (SOP)", universal:false, sampleFileUrl:"", suggestionMessages:[] },
+    { key:"recommendation_letters", label:"Recommendation Letters", universal:false, sampleFileUrl:"", suggestionMessages:[] },
+    { key:"bank_statement", label:"Bank Statement", universal:false, sampleFileUrl:"", suggestionMessages:[] },
   ],
   visaChecklists: {
     UK: ["Valid Passport","CAS Letter","Financial Proof","TB Test","Visa Application Form"],
