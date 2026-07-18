@@ -1,5 +1,5 @@
 // VarsityOS · Agreement Template Engine (Blueprint Phase 3 — Hard Rule ১: Template-Based)
-import { jsPDF } from "jspdf";
+import { makeDocWithFont } from "./pdfFontHelper";
 
 export function fillTemplate(bodyText, data = {}) {
   if (!bodyText) return "";
@@ -14,18 +14,16 @@ export function extractPlaceholders(bodyText) {
   return Array.from(new Set(matches));
 }
 
-export function generateAgreementPDF(title, filledText) {
-  const doc = new jsPDF({ unit: "pt", format: "a4" });
+export async function generateAgreementPDF(title, filledText) {
+  const doc = await makeDocWithFont();
   const pageWidth = doc.internal.pageSize.getWidth();
   const margin = 50;
   const maxWidth = pageWidth - margin * 2;
 
   doc.setFontSize(16);
-  doc.setFont(undefined, "bold");
   doc.text(title, margin, 60);
 
   doc.setFontSize(11);
-  doc.setFont(undefined, "normal");
   const lines = doc.splitTextToSize(filledText || "", maxWidth);
 
   let y = 90;
@@ -40,18 +38,16 @@ export function generateAgreementPDF(title, filledText) {
   return doc.output("blob");
 }
 
-export function downloadAgreementPDF(title, filledText, fileName = "agreement.pdf") {
-  const doc = new jsPDF({ unit: "pt", format: "a4" });
+export async function downloadAgreementPDF(title, filledText, fileName = "agreement.pdf") {
+  const doc = await makeDocWithFont();
   const pageWidth = doc.internal.pageSize.getWidth();
   const margin = 50;
   const maxWidth = pageWidth - margin * 2;
 
   doc.setFontSize(16);
-  doc.setFont(undefined, "bold");
   doc.text(title, margin, 60);
 
   doc.setFontSize(11);
-  doc.setFont(undefined, "normal");
   const lines = doc.splitTextToSize(filledText || "", maxWidth);
 
   let y = 90;
