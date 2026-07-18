@@ -45,11 +45,12 @@ export async function set(collName, id, data) {
   } catch (e) { console.error(`set(${collName})`, e); throw e; }
 }
 
-export async function update(collName, id, fields) {
-  try {
-    await updateDoc(doc(db, collName, id), { ...fields, updatedAt: nowISO() });
-    return true;
-  } catch (e) { console.error(`update(${collName})`, e); throw e; }
+export async function update(collName, id, patch) {
+  await updateDoc(doc(db, collName, id), { ...patch, updatedAt: nowISO() });
+}
+
+export async function setOne(collName, id, data) {
+  await setDoc(doc(db, collName, id), { ...data, updatedAt: nowISO() }, { merge: true });
 }
 
 export async function archive(collName, id) {
