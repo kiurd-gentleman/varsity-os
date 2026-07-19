@@ -11,6 +11,7 @@ import {
 import DocumentWorkflow from "./DocumentWorkflow";
 import FinanceTimeline from "./FinanceTimeline";
 import DocumentEngine from "./DocumentEngine";
+import CourseRanking from "./CourseRanking";
 
 export default function Clients({ themeKey }) {
   const C = THEMES[themeKey];
@@ -378,10 +379,14 @@ function ClientDetail({ themeKey, client, setOpen, team, branches, allTasks, agg
       )}
 
       <div style={{ display:"flex", gap:4, marginBottom:12, flexWrap:"wrap" }}>
-        {[["application",`📄 Application ${appPct}%`],["visa",`🛂 Visa ${visaPct}%`],["finance","💰 Finance"],["chat","💬 Chat/Notes"],["task","🗂️ Tasks"],["team","👥 Team"],["moreapps","➕ অন্যান্য University"]].map(([k,l])=>(
-          !((k==="team"||k==="moreapps") && isStudent) && <button key={k} onClick={()=>setTab(k)} style={btn(k==="visa"?C.green:k==="finance"?"#4CAF50":k==="chat"?C.yellow:k==="task"?C.purple:k==="team"?C.orange:k==="moreapps"?"#8B5CF6":C.accent2, tab===k, true)}>{l}</button>
+        {[["ranking","🎯 Ranking"],["application",`📄 Application ${appPct}%`],["visa",`🛂 Visa ${visaPct}%`],["finance","💰 Finance"],["chat","💬 Chat/Notes"],["task","🗂️ Tasks"],["team","👥 Team"],["moreapps","➕ অন্যান্য University"]].map(([k,l])=>(
+          !((k==="team"||k==="moreapps") && isStudent) && <button key={k} onClick={()=>setTab(k)} style={btn(k==="ranking"?"#0080FF":k==="visa"?C.green:k==="finance"?"#4CAF50":k==="chat"?C.yellow:k==="task"?C.purple:k==="team"?C.orange:k==="moreapps"?"#8B5CF6":C.accent2, tab===k, true)}>{l}</button>
         ))}
       </div>
+
+      {tab==="ranking" && (
+        <CourseRanking themeKey={themeKey} studentId={client.id} studentName={local.name} canManage={true} isAdmin={isAdmin}/>
+      )}
 
       {tab==="application" && (
         <div>
