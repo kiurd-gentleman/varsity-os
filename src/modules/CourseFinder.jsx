@@ -8,6 +8,7 @@ import { useAuth } from "../contexts/AuthContext";
 import { THEMES, mkInp, mkBtn, mkCard } from "../lib/theme";
 import { getAll, add, update, archive, logActivity, getWhere } from "../lib/firestore-helpers";
 import { COLLECTIONS, COUNTRIES, DEFAULT_APP_DOCS, DEFAULT_VISA_DOCS, uid, nowISO, fmtDate } from "../lib/datamodel";
+import { addCourseToRanking } from "../lib/courseRankingEngine";
 
 const QUICK_FILTERS = ["Scholarship Available","Russell Group (UK)","Co-op & Internships","High Job Demand","Low Tuition Deposit","No Interview Required","STEM Programs","Affordable"];
 const LEVELS = ["UG","PG","PhD","Diploma","Certificate"];
@@ -92,6 +93,8 @@ export default function CourseFinder({ themeKey }) {
   const [courses, setCourses] = useState([]);
   const [branches, setBranches] = useState([]);
   const [team, setTeam] = useState([]);
+  const [clients, setClients] = useState([]);
+  const [rankingFor, setRankingFor] = useState(null);
   const [tab, setTab] = useState("browse");
   const [toast, setToast] = useState(null);
   const showToast = (msg,type="ok") => { setToast({msg,type}); setTimeout(()=>setToast(null),3500); };
@@ -114,13 +117,24 @@ export default function CourseFinder({ themeKey }) {
   const [selected, setSelected] = useState({});
 
   const reload = async () => {
-    const [cs, br, pf] = await Promise.all([ getAll(COLLECTIONS.courses), getAll(COLLECTIONS.branches), getAll(COLLECTIONS.profiles) ]);
+    const [cs, br, pf, cl] = await Promise.all([ getAll(COLLECTIONS.courses), getAll(COLLECTIONS.branches), getAll(COLLECTIONS.profiles), getAll(COLLECTIONS.clients) ]);
     setCourses(cs.filter(c=>!c.archived));
     setBranches(br.filter(b=>!b.archived));
     setTeam(pf.filter(p=>p.role!=="student"));
+    setClients(cl.filter(c=>!c.archived));
     setLoading(false);
   };
   useEffect(()=>{ reload(); }, []);
+
+  const myClient = isStudent ? clients.find(cl => cl.email === profile?.email) : null;
+
+  const addToRanking = async (course, targetClient) => {
+    try {
+      await addCourseToRanking(targetClient.id, targetClient.name, { id: course.id, name: course.course, university: course.university, country: course.country }, profile?.name);
+      showToast(`✅ ${course.course} — Ranking এ যোগ হয়েছে`);
+    } catch (e) { showToast("⚠️ " + e.message, "err"); }
+    setRankingFor(null);
+  };
 
   const filtered = useMemo(()=>{
     let list = courses;
@@ -307,6 +321,7 @@ export default function CourseFinder({ themeKey }) {
     <div>
       {toast && <div style={{ position:"fixed", top:70, right:16, zIndex:9999, background:toast.type==="err"?C.red:C.accent, color:"#fff", borderRadius:10, padding:"11px 18px", fontWeight:700, fontSize:13, maxWidth:300 }}>{toast.msg}</div>}
       {applyFor && <ApplyNowModal C={C} inp={inp} btn={btn} card={card} course={applyFor} team={team} branches={branches} profile={profile} isStudent={isStudent} onClose={()=>setApplyFor(null)} showToast={showToast}/>}
+      {rankingFor && <RankingClientPicker C={C} inp={inp} btn={btn} card={card} course={rankingFor} clients={clients} onPick={(cl)=>addToRanking(rankingFor, cl)} onClose={()=>setRankingFor(null)}/>}
 
       <div style={{ borderBottom:`1px solid ${C.border}`, display:"flex", gap:2, marginBottom:16, overflowX:"auto" }}>
         <button style={TB(tab==="browse")} onClick={()=>setTab("browse")}>🎓 Browse ({filtered.length})</button>
@@ -333,7 +348,8 @@ export default function CourseFinder({ themeKey }) {
           {filtered.map(c=>(
             <CourseCard key={c.id} c={c} C={C} card={card} btn={btn} canManage={canManage} showMeta={showMeta}
               onToggle={()=>toggleAvailable(c)} onEdit={()=>{ setEditCourse(c); setForm(c); setTab("manage"); setShowAdd(true); }}
-              onApply={()=>setApplyFor(c)} showApply={isStudent||isTeamMember||isAdmin||isBranchManager}/>
+              onApply={()=>setApplyFor(c)} showApply={isStudent||isTeamMember||isAdmin||isBranchManager}
+              onAddToRanking={ isStudent ? (myClient ? ()=>addToRanking(c, myClient) : null) : ((isTeamMember||isAdmin||isBranchManager) ? ()=>setRankingFor(c) : null) }/>
           ))}
         </div>
       )}
@@ -440,7 +456,7 @@ export default function CourseFinder({ themeKey }) {
   );
 }
 
-function CourseCard({ c, C, card, btn, canManage, showMeta, onToggle, onEdit, onApply, showApply }) {
+function CourseCard({ c, C, card, btn, canManage, showMeta, onToggle, onEdit, onApply, showApply, onAddToRanking }) {
   const [open, setOpen] = useState(false);
   return (
     <div style={{ ...card({ padding:14, marginBottom:10, border:`1px solid ${c.featured?C.accent:C.border}`, opacity:c.available===false?0.5:1 }) }}>
@@ -472,6 +488,7 @@ function CourseCard({ c, C, card, btn, canManage, showMeta, onToggle, onEdit, on
       )}
       <div style={{ display:"flex", gap:6, marginTop:10, flexWrap:"wrap" }}>
         {showApply && <button onClick={onApply} style={btn(C.green,true,true)}>✅ Apply Now</button>}
+        {onAddToRanking && <button onClick={onAddToRanking} style={btn("#0080FF",false,true)}>🎯 Ranking এ যোগ করুন</button>}
         {canManage && <>
           <button onClick={onEdit} style={btn(C.yellow,false,true)}>✏️ Edit</button>
           <button onClick={onToggle} style={btn(c.available?C.red:C.green,false,true)}>{c.available?"⛔ Off":"✅ On"}</button>
@@ -651,6 +668,27 @@ function ApplyNowModal({ C, inp, btn, card, course, team, branches, profile, isS
           <button onClick={submit} disabled={saving} style={{ ...btn(C.green,true), opacity:saving?0.6:1 }}>{saving?"⏳...":"✅ Apply করুন"}</button>
           <button onClick={onClose} style={btn(C.muted)}>বাতিল</button>
         </div>
+      </div>
+    </div>
+  );
+}
+
+function RankingClientPicker({ C, inp, btn, card, course, clients, onPick, onClose }) {
+  const [query, setQuery] = useState("");
+  const results = query.trim().length>0 ? clients.filter(c=>c.name.toLowerCase().includes(query.trim().toLowerCase())).slice(0,8) : [];
+  return (
+    <div onClick={onClose} style={{ position:"fixed", inset:0, zIndex:9999, background:"rgba(0,0,0,0.7)", display:"flex", alignItems:"center", justifyContent:"center", padding:16 }}>
+      <div onClick={e=>e.stopPropagation()} style={{ ...card({ padding:20, width:"100%", maxWidth:380 }), border:"1px solid #0080FF" }}>
+        <div style={{ fontWeight:800, fontSize:15, marginBottom:4 }}>🎯 Ranking এ যোগ করুন</div>
+        <div style={{ fontSize:12, color:C.muted, marginBottom:12 }}>{course.course} — {course.university}</div>
+        <input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Client নাম লিখে খুঁজুন..." style={inp()}/>
+        <div style={{ maxHeight:220, overflowY:"auto", marginTop:8 }}>
+          {results.map(cl=>(
+            <div key={cl.id} onClick={()=>onPick(cl)} style={{ padding:"9px 10px", cursor:"pointer", borderBottom:`1px solid ${C.border}`, fontSize:13 }}>{cl.name} <span style={{ color:C.muted, fontSize:11 }}>· {cl.phone}</span></div>
+          ))}
+          {query.trim().length>0 && results.length===0 && <div style={{ fontSize:12, color:C.muted, padding:8 }}>কোনো Client পাওয়া যায়নি।</div>}
+        </div>
+        <button onClick={onClose} style={{ ...btn(C.muted), marginTop:12, width:"100%" }}>বাতিল</button>
       </div>
     </div>
   );
