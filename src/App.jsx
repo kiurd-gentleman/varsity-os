@@ -39,26 +39,6 @@ if (typeof window !== "undefined") {
   } catch {}
 }
 
-function ModulePlaceholder({ name, icon, step, themeKey }) {
-  const C = THEMES[themeKey];
-  return (
-    <div style={{ textAlign:"center", padding:"50px 20px", color:C.text }}>
-      <div style={{ fontSize:44, marginBottom:14 }}>{icon}</div>
-      <div style={{ fontWeight:800, fontSize:20, marginBottom:8 }}>{name}</div>
-      <div style={{ background:C.card, border:`1px solid ${C.border}`, borderRadius:12, padding:20, maxWidth:420, margin:"0 auto" }}>
-        <div style={{ fontSize:13, color:C.muted, lineHeight:1.7 }}>
-          এই module <b style={{ color:C.accent }}>ধাপ {step}</b> এ তৈরি হবে।<br/>
-          এখন আমরা ধাপে ধাপে এগোচ্ছি — শীঘ্রই এটা সম্পূর্ণ কাজ করবে।
-        </div>
-      </div>
-    </div>
-  );
-}
-
-const MODULE_INFO = {
-  blog: { name:"Blog", icon:"📝", step:19 },
-};
-
 function Dashboards({ themeKey, setThemeKey }) {
   const [active, setActive] = useState("dashboard");
   const { isStudent, isPartner, isAggregator } = useAuth();
@@ -86,7 +66,6 @@ function Dashboards({ themeKey, setThemeKey }) {
       {active==="settings" && <Settings themeKey={themeKey} />}
       {active==="aggregators" && <Aggregators themeKey={themeKey} />}
       {active==="agreements" && <Agreements themeKey={themeKey} />}
-      {MODULE_INFO[active] && <ModulePlaceholder {...MODULE_INFO[active]} themeKey={themeKey} />}
     </AppLayout>
   );
 }

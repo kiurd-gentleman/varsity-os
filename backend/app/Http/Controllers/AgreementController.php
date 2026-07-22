@@ -1,0 +1,101 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Http\Requests\StoreAgreementRequest;
+use App\Models\Agreement;
+use App\Models\AgreementTemplate;
+use App\Models\User;
+use App\Services\VersionControlService;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Inertia\Inertia;
+use Inertia\Response;
+
+class AgreementController extends Controller
+{
+    public function __construct(private readonly VersionControlService $versions) {}
+
+    public function index(Request $request): Response
+    {
+        $templates = AgreementTemplate::where('is_active', true)->get(['id', 'name', 'category', 'type', 'body'])
+            ->map(fn (AgreementTemplate $t) => [
+                'id' => $t->id,
+                'name' => $t->name,
+                'category' => $t->category,
+                'type' => $t->type,
+                'placeholders' => $t->placeholders(),
+            ]);
+
+        return Inertia::render('agreements/index', [
+            'agreements' => $this->filteredQuery($request)->with(['template:id,name', 'subjectUser:id,name'])->paginate(10)->withQueryString(),
+            'filters' => $request->only('q', 'category', 'type', 'status'),
+            'templates' => $templates,
+            'categories' => AgreementTemplate::CATEGORIES,
+            'types' => AgreementTemplate::TYPES,
+            'subjectUsers' => User::orderBy('name')->get(['id', 'name']),
+        ]);
+    }
+
+    public function export(Request $request): JsonResponse
+    {
+        return response()->json($this->filteredQuery($request)->with(['template:id,name', 'subjectUser:id,name'])->get());
+    }
+
+    private function filteredQuery(Request $request)
+    {
+        return Agreement::query()
+            ->when($request->string('q')->isNotEmpty(), fn ($q) => $q->where('subject_name', 'like', '%'.$request->string('q').'%'))
+            ->when($request->string('category')->isNotEmpty(), fn ($q) => $q->where('category', $request->string('category')))
+            ->when($request->string('type')->isNotEmpty(), fn ($q) => $q->where('type', $request->string('type')))
+            ->when($request->string('status')->isNotEmpty(), fn ($q) => $q->where('status', $request->string('status')))
+            ->latest();
+    }
+
+    public function store(StoreAgreementRequest $request): RedirectResponse
+    {
+        $data = $request->validated();
+        $template = $data['template_id'] ? AgreementTemplate::find($data['template_id']) : null;
+
+        $agreement = Agreement::create([
+            'template_id' => $data['template_id'] ?? null,
+            'category' => $data['category'],
+            'type' => $data['type'],
+            'subject_name' => $data['subject_name'],
+            'subject_user_id' => $data['subject_user_id'] ?? null,
+            'filled_body' => $template ? $template->renderBody($data['placeholders'] ?? []) : ($data['manual_body'] ?? ''),
+            'status' => 'draft',
+            'expiry_date' => $data['expiry_date'] ?? null,
+            'branch_id' => $request->user()->branch_id,
+            'created_by' => $request->user()->id,
+        ]);
+
+        $this->versions->saveVersion('agreement', $agreement->id, $agreement->toArray(), $request->user(), 'Created');
+
+        return to_route('agreements.index');
+    }
+
+    public function update(StoreAgreementRequest $request, Agreement $agreement): RedirectResponse
+    {
+        $agreement->update($request->only('category', 'type', 'subject_name', 'subject_user_id', 'expiry_date'));
+
+        $this->versions->saveVersion('agreement', $agreement->id, $agreement->fresh()->toArray(), $request->user(), 'Updated');
+
+        return to_route('agreements.index');
+    }
+
+    public function history(Request $request, Agreement $agreement)
+    {
+        abort_if(! $request->user()->can('viewAgreements'), 403);
+
+        return response()->json($this->versions->history('agreement', $agreement->id));
+    }
+
+    public function destroy(Agreement $agreement): RedirectResponse
+    {
+        $agreement->delete();
+
+        return to_route('agreements.index');
+    }
+}
