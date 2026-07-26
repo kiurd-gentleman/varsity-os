@@ -39,7 +39,6 @@ import {
     TableRow,
 } from '@/components/ui/table';
 import { usePermissions } from '@/hooks/use-permissions';
-import { dashboard } from '@/routes';
 import type { Paginated } from '@/types';
 
 type LeadUser = { id: number; name: string };
@@ -1026,7 +1025,7 @@ export default function LeadsIndex({
 
 LeadsIndex.layout = {
     breadcrumbs: [
-        { title: 'Dashboard', href: dashboard() },
+        { title: 'Dashboard', href: '/dashboard' },
         { title: 'Leads', href: '/leads' },
     ],
 };

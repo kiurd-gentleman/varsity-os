@@ -38,7 +38,6 @@ import {
     TableHeader,
     TableRow,
 } from '@/components/ui/table';
-import { dashboard } from '@/routes';
 import type { Paginated } from '@/types';
 
 type UserRow = {
@@ -636,7 +635,7 @@ export default function AdminUsersIndex({ users, filters, branches }: Props) {
 
 AdminUsersIndex.layout = {
     breadcrumbs: [
-        { title: 'Dashboard', href: dashboard() },
+        { title: 'Dashboard', href: '/dashboard' },
         { title: 'Admin', href: '/admin' },
         { title: 'Users', href: '/admin/users' },
     ],

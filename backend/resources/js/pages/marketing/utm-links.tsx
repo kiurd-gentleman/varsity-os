@@ -37,7 +37,6 @@ import {
     TableHeader,
     TableRow,
 } from '@/components/ui/table';
-import { dashboard } from '@/routes';
 import type { Paginated } from '@/types';
 
 type Branch = { id: number; name: string };
@@ -588,7 +587,7 @@ export default function UtmLinks({ utmLinks, filters, branches }: Props) {
 
 UtmLinks.layout = {
     breadcrumbs: [
-        { title: 'Dashboard', href: dashboard() },
+        { title: 'Dashboard', href: '/dashboard' },
         { title: 'Marketing', href: '/utm-links' },
     ],
 };

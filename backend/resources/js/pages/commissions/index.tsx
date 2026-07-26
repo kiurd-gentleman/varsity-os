@@ -29,7 +29,6 @@ import {
     TableRow,
 } from '@/components/ui/table';
 import { usePermissions } from '@/hooks/use-permissions';
-import { dashboard } from '@/routes';
 import type { Paginated } from '@/types';
 
 type CommissionRow = {
@@ -335,7 +334,7 @@ export default function CommissionsIndex({ commissions, filters }: Props) {
 
 CommissionsIndex.layout = {
     breadcrumbs: [
-        { title: 'Dashboard', href: dashboard() },
+        { title: 'Dashboard', href: '/dashboard' },
         { title: 'Commissions', href: '/commissions' },
     ],
 };

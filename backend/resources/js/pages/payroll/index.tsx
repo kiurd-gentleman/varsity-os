@@ -39,7 +39,6 @@ import {
     TableHeader,
     TableRow,
 } from '@/components/ui/table';
-import { dashboard } from '@/routes';
 import type { Paginated } from '@/types';
 
 type Deduction = { id: number; type: string; amount: string };
@@ -503,7 +502,7 @@ export default function PayrollIndex({ salaries, filters, employees }: Props) {
 
 PayrollIndex.layout = {
     breadcrumbs: [
-        { title: 'Dashboard', href: dashboard() },
+        { title: 'Dashboard', href: '/dashboard' },
         { title: 'Payroll', href: '/payroll' },
     ],
 };

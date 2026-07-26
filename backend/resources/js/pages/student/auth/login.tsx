@@ -8,16 +8,16 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
-import { store } from '@/routes/student/login';
-import { request } from '@/routes/student/password';
 
 export default function StudentLogin({ status }: { status?: string }) {
     return (
         <>
             <Head title="Student log in" />
 
+            {/* Relative path, not the Wayfinder helper — see partner/auth/login.tsx for why. */}
             <Form
-                {...store.form()}
+                action="/login"
+                method="post"
                 resetOnSuccess={['password']}
                 className="flex flex-col gap-6"
             >
@@ -44,7 +44,7 @@ export default function StudentLogin({ status }: { status?: string }) {
                         <div className="grid gap-2">
                             <div className="flex items-center">
                                 <Label htmlFor="password">Password</Label>
-                                <TextLink href={request()} className="ml-auto text-sm">
+                                <TextLink href="/forgot-password" className="ml-auto text-sm">
                                     Forgot your password?
                                 </TextLink>
                             </div>

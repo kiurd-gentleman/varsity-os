@@ -2,7 +2,6 @@ import { Head } from '@inertiajs/react';
 import { PaginationBar } from '@/components/pagination-bar';
 import { Badge } from '@/components/ui/badge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { dashboard } from '@/routes';
 import type { Paginated } from '@/types';
 
 type LogRow = {
@@ -60,7 +59,7 @@ export default function AuditLogIndex({ logs }: { logs: Paginated<LogRow> }) {
 
 AuditLogIndex.layout = {
     breadcrumbs: [
-        { title: 'Dashboard', href: dashboard() },
+        { title: 'Dashboard', href: '/dashboard' },
         { title: 'Admin', href: '/admin' },
         { title: 'Audit Log', href: '/admin/audit-log' },
     ],

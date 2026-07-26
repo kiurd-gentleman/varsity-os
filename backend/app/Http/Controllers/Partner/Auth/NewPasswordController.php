@@ -34,7 +34,10 @@ class NewPasswordController extends Controller
         ]);
 
         $status = Password::broker('partner_users')->reset(
-            $request->only('email', 'password', 'password_confirmation', 'token'),
+            [
+                ...$request->only('password', 'password_confirmation', 'token'),
+                'email' => mb_strtolower($request->string('email')),
+            ],
             function (User $user, string $password) {
                 $user->forceFill([
                     'password' => Hash::make($password),

@@ -38,7 +38,6 @@ import {
     TableHeader,
     TableRow,
 } from '@/components/ui/table';
-import { dashboard } from '@/routes';
 import type { Paginated } from '@/types';
 
 type BranchRow = {
@@ -420,7 +419,7 @@ export default function AdminBranchesIndex({ branches, filters }: Props) {
 
 AdminBranchesIndex.layout = {
     breadcrumbs: [
-        { title: 'Dashboard', href: dashboard() },
+        { title: 'Dashboard', href: '/dashboard' },
         { title: 'Admin', href: '/admin' },
         { title: 'Branches', href: '/admin/branches' },
     ],

@@ -1,7 +1,6 @@
 import { Head, Link, router } from '@inertiajs/react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
-import { dashboard } from '@/routes';
 import type { Paginated } from '@/types';
 
 type NotificationRow = {
@@ -54,7 +53,7 @@ export default function NotificationsIndex({ notifications }: { notifications: P
 
 NotificationsIndex.layout = {
     breadcrumbs: [
-        { title: 'Dashboard', href: dashboard() },
+        { title: 'Dashboard', href: '/dashboard' },
         { title: 'Notifications', href: '/notifications' },
     ],
 };

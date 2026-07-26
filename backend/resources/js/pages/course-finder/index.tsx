@@ -32,7 +32,6 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
-import { dashboard } from '@/routes';
 import type { Paginated } from '@/types';
 
 type Course = {
@@ -773,7 +772,7 @@ export default function CourseFinderIndex({
 
 CourseFinderIndex.layout = {
     breadcrumbs: [
-        { title: 'Dashboard', href: dashboard() },
+        { title: 'Dashboard', href: '/dashboard' },
         { title: 'Course Finder', href: '/courses' },
     ],
 };

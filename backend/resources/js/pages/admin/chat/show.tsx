@@ -2,7 +2,6 @@ import { Head, router, useForm, usePage } from '@inertiajs/react';
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { dashboard } from '@/routes';
 import type { Auth } from '@/types';
 
 type PortalType = 'admin' | 'partner' | 'student';
@@ -89,7 +88,7 @@ export default function ChatShow({ thread, messages: initialMessages }: { thread
 
 ChatShow.layout = {
     breadcrumbs: [
-        { title: 'Dashboard', href: dashboard() },
+        { title: 'Dashboard', href: '/dashboard' },
         { title: 'Chat', href: '/chat' },
     ],
 };

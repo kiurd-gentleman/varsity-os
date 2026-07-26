@@ -30,7 +30,6 @@ import {
     SidebarMenuItem,
 } from '@/components/ui/sidebar';
 import { usePermissions } from '@/hooks/use-permissions';
-import { dashboard } from '@/routes';
 import type { NavItem } from '@/types';
 
 export function AppSidebar() {
@@ -42,7 +41,7 @@ export function AppSidebar() {
     // pattern — server-enforced now (the route itself is protected too), this
     // just keeps users from seeing links they aren't allowed to use.
     const mainNavItems: NavItem[] = [
-        { title: 'Dashboard', href: dashboard(), icon: LayoutGrid },
+        { title: 'Dashboard', href: '/dashboard', icon: LayoutGrid },
         { title: unreadNotifications > 0 ? `Notifications (${unreadNotifications})` : 'Notifications', href: '/notifications', icon: BellRing },
         ...(can('leads') ? [{ title: 'Leads', href: '/leads', icon: UserPlus }] : []),
         ...(can('clients') ? [{ title: 'Clients', href: '/clients', icon: Users }] : []),
@@ -67,7 +66,7 @@ export function AppSidebar() {
                 <SidebarMenu>
                     <SidebarMenuItem>
                         <SidebarMenuButton size="lg" asChild>
-                            <Link href={dashboard()} prefetch>
+                            <Link href="/dashboard" prefetch>
                                 <AppLogo />
                             </Link>
                         </SidebarMenuButton>

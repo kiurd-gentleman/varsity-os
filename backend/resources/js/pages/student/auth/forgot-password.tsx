@@ -5,8 +5,6 @@ import TextLink from '@/components/text-link';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { login } from '@/routes/student';
-import { email } from '@/routes/student/password';
 
 export default function StudentForgotPassword({ status }: { status?: string }) {
     return (
@@ -21,7 +19,7 @@ export default function StudentForgotPassword({ status }: { status?: string }) {
             )}
 
             <div className="space-y-6">
-                <Form {...email.form()}>
+                <Form action="/forgot-password" method="post">
                     {({ processing, errors }) => (
                         <>
                             <div className="grid gap-2">
@@ -53,7 +51,7 @@ export default function StudentForgotPassword({ status }: { status?: string }) {
 
                 <div className="space-x-1 text-center text-sm text-muted-foreground">
                     <span>Or, return to</span>
-                    <TextLink href={login()}>log in</TextLink>
+                    <TextLink href="/login">log in</TextLink>
                 </div>
             </div>
         </>

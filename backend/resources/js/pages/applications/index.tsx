@@ -2,7 +2,6 @@ import { Head, Link } from '@inertiajs/react';
 import { PaginationBar } from '@/components/pagination-bar';
 import { Badge } from '@/components/ui/badge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { dashboard } from '@/routes';
 import type { Paginated } from '@/types';
 
 type Row = {
@@ -66,7 +65,7 @@ export default function ApplicationsIndex({ applications }: { applications: Pagi
 
 ApplicationsIndex.layout = {
     breadcrumbs: [
-        { title: 'Dashboard', href: dashboard() },
+        { title: 'Dashboard', href: '/dashboard' },
         { title: 'Applications', href: '/applications' },
     ],
 };

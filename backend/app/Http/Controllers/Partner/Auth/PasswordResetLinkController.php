@@ -24,7 +24,7 @@ class PasswordResetLinkController extends Controller
         $request->validate(['email' => ['required', 'email']]);
 
         $status = Password::broker('partner_users')->sendResetLink(
-            $request->only('email'),
+            ['email' => mb_strtolower($request->string('email'))],
         );
 
         if ($status !== Password::RESET_LINK_SENT) {

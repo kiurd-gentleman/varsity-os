@@ -8,7 +8,6 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { UserInfo } from '@/components/user-info';
 import { useMobileNavigation } from '@/hooks/use-mobile-navigation';
-import { logout } from '@/routes';
 import type { User } from '@/types';
 
 /**
@@ -33,7 +32,8 @@ export function PortalUserMenu({ user }: { user: User }) {
                 <DropdownMenuItem asChild>
                     <Link
                         className="block w-full cursor-pointer"
-                        href={logout()}
+                        href="/logout"
+                        method="post"
                         as="button"
                         onClick={() => {
                             cleanup();

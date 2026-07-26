@@ -38,7 +38,6 @@ import {
     TableHeader,
     TableRow,
 } from '@/components/ui/table';
-import { dashboard } from '@/routes';
 import type { Paginated } from '@/types';
 
 type Aggregator = {
@@ -543,7 +542,7 @@ export default function AggregatorsIndex({ aggregators, filters }: Props) {
 
 AggregatorsIndex.layout = {
     breadcrumbs: [
-        { title: 'Dashboard', href: dashboard() },
+        { title: 'Dashboard', href: '/dashboard' },
         { title: 'Aggregators', href: '/aggregators' },
     ],
 };

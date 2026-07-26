@@ -3,7 +3,6 @@ import { ComingSoonCard } from '@/components/coming-soon-card';
 import { StatCard } from '@/components/stat-card';
 import { Badge } from '@/components/ui/badge';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { dashboard } from '@/routes';
 
 type UserByRole = {
     role: string;
@@ -62,5 +61,5 @@ export default function AdminDashboard({ stats, usersByRole }: Props) {
 }
 
 AdminDashboard.layout = {
-    breadcrumbs: [{ title: 'Dashboard', href: dashboard() }],
+    breadcrumbs: [{ title: 'Dashboard', href: '/dashboard' }],
 };

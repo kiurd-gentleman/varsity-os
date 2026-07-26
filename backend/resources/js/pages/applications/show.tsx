@@ -4,7 +4,6 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { dashboard } from '@/routes';
 
 type ChecklistItem = { name: string; status: 'pending' | 'done' };
 type VisaApplication = { id: number; stage: string; decision: string; refusal_reason: string | null } | null;
@@ -136,7 +135,7 @@ export default function ApplicationShow({ application }: { application: Applicat
 
 ApplicationShow.layout = {
     breadcrumbs: [
-        { title: 'Dashboard', href: dashboard() },
+        { title: 'Dashboard', href: '/dashboard' },
         { title: 'Applications', href: '/applications' },
     ],
 };

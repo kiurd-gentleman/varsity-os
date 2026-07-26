@@ -40,7 +40,6 @@ import {
     TableRow,
 } from '@/components/ui/table';
 import { Textarea } from '@/components/ui/textarea';
-import { dashboard } from '@/routes';
 import type { Paginated } from '@/types';
 
 type Template = {
@@ -546,7 +545,7 @@ export default function AgreementTemplates({
 
 AgreementTemplates.layout = {
     breadcrumbs: [
-        { title: 'Dashboard', href: dashboard() },
+        { title: 'Dashboard', href: '/dashboard' },
         { title: 'Agreement Templates', href: '/agreement-templates' },
     ],
 };

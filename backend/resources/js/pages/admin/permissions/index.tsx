@@ -1,7 +1,6 @@
 import { Head, router } from '@inertiajs/react';
 import { Switch } from '@/components/ui/switch';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { dashboard } from '@/routes';
 
 type Permission = { key: string; label: string; category: string | null };
 type Profile = { key: string; label: string; grants: Record<string, boolean> };
@@ -58,7 +57,7 @@ export default function PermissionsIndex({ permissions, profiles }: { permission
 
 PermissionsIndex.layout = {
     breadcrumbs: [
-        { title: 'Dashboard', href: dashboard() },
+        { title: 'Dashboard', href: '/dashboard' },
         { title: 'Admin', href: '/admin' },
         { title: 'Permissions', href: '/admin/permissions' },
     ],

@@ -1,7 +1,6 @@
 import { Head } from '@inertiajs/react';
 import { StatCard } from '@/components/stat-card';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { dashboard } from '@/routes';
 
 type Props = {
     pipeline: Record<string, number>;
@@ -56,7 +55,7 @@ export default function ReportsIndex({ pipeline, revenueByBranch, commissionsByS
 
 ReportsIndex.layout = {
     breadcrumbs: [
-        { title: 'Dashboard', href: dashboard() },
+        { title: 'Dashboard', href: '/dashboard' },
         { title: 'Reports', href: '/reports' },
     ],
 };

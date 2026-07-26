@@ -33,7 +33,6 @@ import {
     TableRow,
 } from '@/components/ui/table';
 import { Textarea } from '@/components/ui/textarea';
-import { dashboard } from '@/routes';
 import type { Paginated } from '@/types';
 
 type University = {
@@ -516,7 +515,7 @@ export default function Universities({ universities, filters }: Props) {
 
 Universities.layout = {
     breadcrumbs: [
-        { title: 'Dashboard', href: dashboard() },
+        { title: 'Dashboard', href: '/dashboard' },
         { title: 'Universities', href: '/universities' },
     ],
 };

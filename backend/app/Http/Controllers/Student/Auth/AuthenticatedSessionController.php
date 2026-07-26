@@ -32,6 +32,10 @@ class AuthenticatedSessionController extends Controller
             'password' => ['required', 'string'],
         ]);
 
+        // Postgres compares strings case-sensitively; Fortify normalizes via
+        // its own lowercase_usernames config, this guard needs the same.
+        $credentials['email'] = mb_strtolower($credentials['email']);
+
         if (! Auth::guard('student')->attempt($credentials, $request->boolean('remember'))) {
             throw ValidationException::withMessages([
                 'email' => __('These credentials do not match our records.'),

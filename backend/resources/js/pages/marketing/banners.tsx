@@ -32,7 +32,6 @@ import {
     TableHeader,
     TableRow,
 } from '@/components/ui/table';
-import { dashboard } from '@/routes';
 import type { Paginated } from '@/types';
 
 type Banner = {
@@ -554,7 +553,7 @@ export default function Banners({ banners, filters }: Props) {
 
 Banners.layout = {
     breadcrumbs: [
-        { title: 'Dashboard', href: dashboard() },
+        { title: 'Dashboard', href: '/dashboard' },
         { title: 'Marketing', href: '/banners' },
     ],
 };

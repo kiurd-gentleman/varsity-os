@@ -8,16 +8,24 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
-import { store } from '@/routes/partner/login';
-import { request } from '@/routes/partner/password';
 
 export default function PartnerLogin({ status }: { status?: string }) {
     return (
         <>
             <Head title="Partner log in" />
 
+            {/*
+                Plain relative path, not the Wayfinder helper — this route
+                has a domain() constraint, and Wayfinder bakes an absolute
+                URL for it at build time with no live request to infer the
+                dev port from, so it's wrong in local dev (works in prod on
+                a default port). A relative path always resolves against
+                the current page's own origin, which is exactly right here
+                since login never needs to leave its own portal's domain.
+            */}
             <Form
-                {...store.form()}
+                action="/login"
+                method="post"
                 resetOnSuccess={['password']}
                 className="flex flex-col gap-6"
             >
@@ -44,7 +52,7 @@ export default function PartnerLogin({ status }: { status?: string }) {
                         <div className="grid gap-2">
                             <div className="flex items-center">
                                 <Label htmlFor="password">Password</Label>
-                                <TextLink href={request()} className="ml-auto text-sm">
+                                <TextLink href="/forgot-password" className="ml-auto text-sm">
                                     Forgot your password?
                                 </TextLink>
                             </div>

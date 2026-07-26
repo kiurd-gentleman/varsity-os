@@ -2,7 +2,6 @@ import { Head } from '@inertiajs/react';
 import { ComingSoonCard } from '@/components/coming-soon-card';
 import { StatCard } from '@/components/stat-card';
 import { usePermissions } from '@/hooks/use-permissions';
-import { dashboard } from '@/routes';
 
 type Props = {
     stats: {
@@ -44,5 +43,5 @@ export default function StaffDashboard({ stats }: Props) {
 }
 
 StaffDashboard.layout = {
-    breadcrumbs: [{ title: 'Dashboard', href: dashboard() }],
+    breadcrumbs: [{ title: 'Dashboard', href: '/dashboard' }],
 };
