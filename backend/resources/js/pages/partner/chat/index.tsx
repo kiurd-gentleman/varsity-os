@@ -1,12 +1,11 @@
 import { Head, Link, router } from '@inertiajs/react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { dashboard } from '@/routes';
 
-type Person = { id: number; name: string };
+type Person = { id: number; name: string; type: 'admin' | 'partner' | 'student' };
 type Thread = { id: number; participants: Person[] };
 
 export default function ChatIndex({ threads, contacts }: { threads: Thread[]; contacts: Person[] }) {
-    const start = (userId: number) => router.post(`/chat/start/${userId}`);
+    const start = (contact: Person) => router.post(`/chat/start/${contact.type}/${contact.id}`);
 
     return (
         <>
@@ -33,8 +32,8 @@ export default function ChatIndex({ threads, contacts }: { threads: Thread[]; co
                         <CardContent className="grid gap-2">
                             {contacts.map((c) => (
                                 <button
-                                    key={c.id}
-                                    onClick={() => start(c.id)}
+                                    key={`${c.type}-${c.id}`}
+                                    onClick={() => start(c)}
                                     className="rounded-md border p-2 text-left text-sm hover:bg-muted/50"
                                 >
                                     {c.name}
@@ -48,9 +47,3 @@ export default function ChatIndex({ threads, contacts }: { threads: Thread[]; co
     );
 }
 
-ChatIndex.layout = {
-    breadcrumbs: [
-        { title: 'Dashboard', href: dashboard() },
-        { title: 'Chat', href: '/chat' },
-    ],
-};

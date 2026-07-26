@@ -1,0 +1,55 @@
+<?php
+
+namespace App\Http\Controllers\Student\Auth;
+
+use App\Http\Controllers\Controller;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\ValidationException;
+use Inertia\Inertia;
+use Inertia\Response;
+
+/**
+ * Deliberately not Fortify — the admin portal keeps Fortify (2FA, passkeys,
+ * registration); partner/student get plain session login only for now.
+ * See config/auth.php for the 'student' guard/provider this authenticates
+ * against.
+ */
+class AuthenticatedSessionController extends Controller
+{
+    public function create(Request $request): Response
+    {
+        return Inertia::render('student/auth/login', [
+            'status' => $request->session()->get('status'),
+        ]);
+    }
+
+    public function store(Request $request): RedirectResponse
+    {
+        $credentials = $request->validate([
+            'email' => ['required', 'string', 'email'],
+            'password' => ['required', 'string'],
+        ]);
+
+        if (! Auth::guard('student')->attempt($credentials, $request->boolean('remember'))) {
+            throw ValidationException::withMessages([
+                'email' => __('These credentials do not match our records.'),
+            ]);
+        }
+
+        $request->session()->regenerate();
+
+        return redirect()->intended(route('student.dashboard'));
+    }
+
+    public function destroy(Request $request): RedirectResponse
+    {
+        Auth::guard('student')->logout();
+
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
+
+        return redirect()->route('student.login');
+    }
+}

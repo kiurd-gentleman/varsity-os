@@ -7,8 +7,9 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\MorphTo;
 
-#[Fillable(['type', 'recipient_user_id', 'aggregator_id', 'client_id', 'amount', 'currency', 'status', 'calc_breakdown', 'branch_id', 'created_by'])]
+#[Fillable(['type', 'recipient_user_id', 'recipient_type', 'aggregator_id', 'client_id', 'amount', 'currency', 'status', 'calc_breakdown', 'branch_id', 'created_by'])]
 class Commission extends Model
 {
     use HasFactory, LogsActivity;
@@ -20,9 +21,10 @@ class Commission extends Model
         return ['amount' => 'decimal:2', 'calc_breakdown' => 'array'];
     }
 
-    public function recipient(): BelongsTo
+    /** Staff (referral bonus) or partner (referral/milestone commission). Aggregators are tracked via aggregator_id instead. */
+    public function recipient(): MorphTo
     {
-        return $this->belongsTo(User::class, 'recipient_user_id');
+        return $this->morphTo(name: 'recipient', type: 'recipient_type', id: 'recipient_user_id');
     }
 
     public function aggregator(): BelongsTo

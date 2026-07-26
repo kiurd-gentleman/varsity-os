@@ -7,7 +7,7 @@ use App\Http\Requests\UpdateClientRequest;
 use App\Models\Branch;
 use App\Models\Client;
 use App\Models\Course;
-use App\Models\User;
+use App\Models\Admin\User;
 use App\Services\CourseRankingService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;

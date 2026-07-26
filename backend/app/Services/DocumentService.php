@@ -5,7 +5,7 @@ namespace App\Services;
 use App\Models\Client;
 use App\Models\DocumentStatusOverride;
 use App\Models\StudentDocument;
-use App\Models\User;
+use App\Models\Admin\User;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 

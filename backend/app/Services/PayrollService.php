@@ -4,7 +4,7 @@ namespace App\Services;
 
 use App\Models\Salary;
 use App\Models\SalaryDeduction;
-use App\Models\User;
+use App\Models\Admin\User;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 

@@ -5,7 +5,7 @@ namespace App\Services;
 use App\Models\Application;
 use App\Models\ApplicationAggregatorHistory;
 use App\Models\UniversityAggregator;
-use App\Models\User;
+use App\Models\Admin\User;
 use Illuminate\Support\Facades\DB;
 
 /**

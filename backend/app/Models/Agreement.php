@@ -7,9 +7,10 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\MorphTo;
 
 #[Fillable([
-    'template_id', 'category', 'type', 'subject_name', 'subject_user_id',
+    'template_id', 'category', 'type', 'subject_name', 'subject_user_id', 'subject_type',
     'filled_body', 'status', 'expiry_date', 'branch_id', 'created_by',
 ])]
 class Agreement extends Model
@@ -26,9 +27,10 @@ class Agreement extends Model
         return $this->belongsTo(AgreementTemplate::class);
     }
 
-    public function subjectUser(): BelongsTo
+    /** Staff (Employee category) or partner/aggregator (Agent/Partner category). */
+    public function subjectUser(): MorphTo
     {
-        return $this->belongsTo(User::class, 'subject_user_id');
+        return $this->morphTo(name: 'subjectUser', type: 'subject_type', id: 'subject_user_id');
     }
 
     public function isExpired(): bool

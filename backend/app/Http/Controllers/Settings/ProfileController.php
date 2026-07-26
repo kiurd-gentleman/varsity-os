@@ -32,7 +32,10 @@ class ProfileController extends Controller
     {
         $request->user()->fill($request->validated());
 
-        if ($request->user()->isDirty('email')) {
+        // Only admin_users has email verification (Fortify is admin-only —
+        // see FortifyServiceProvider); partner_users/student_users have no
+        // email_verified_at column at all.
+        if ($request->user() instanceof MustVerifyEmail && $request->user()->isDirty('email')) {
             $request->user()->email_verified_at = null;
         }
 

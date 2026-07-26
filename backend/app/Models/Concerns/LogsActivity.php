@@ -31,8 +31,11 @@ trait LogsActivity
 
     private static function recordActivity(string $action, $model, ?array $before, ?array $after): void
     {
+        $user = Auth::user();
+
         ActivityLog::create([
-            'user_id' => Auth::id(),
+            'user_id' => $user?->getKey(),
+            'user_type' => $user?->getMorphClass(),
             'action' => $action,
             'entity' => class_basename($model),
             'entity_id' => $model->getKey(),

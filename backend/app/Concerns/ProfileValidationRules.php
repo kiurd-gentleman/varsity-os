@@ -2,8 +2,8 @@
 
 namespace App\Concerns;
 
-use App\Models\User;
 use Illuminate\Contracts\Validation\ValidationRule;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rule;
 
 trait ProfileValidationRules
@@ -38,14 +38,19 @@ trait ProfileValidationRules
      */
     protected function emailRules(?int $userId = null): array
     {
+        // Shared across all 3 portals' profile-edit forms — validate
+        // uniqueness against whichever table the current guard's user
+        // actually lives in, not a single hardcoded model.
+        $modelClass = Auth::user()::class;
+
         return [
             'required',
             'string',
             'email',
             'max:255',
             $userId === null
-                ? Rule::unique(User::class)
-                : Rule::unique(User::class)->ignore($userId),
+                ? Rule::unique($modelClass)
+                : Rule::unique($modelClass)->ignore($userId),
         ];
     }
 }

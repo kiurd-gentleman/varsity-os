@@ -3,7 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Salary;
-use App\Models\User;
+use App\Models\Admin\User;
 use App\Services\PayrollService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;

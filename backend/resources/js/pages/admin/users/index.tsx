@@ -42,6 +42,7 @@ import { dashboard } from '@/routes';
 import type { Paginated } from '@/types';
 
 type UserRow = {
+    type: 'admin' | 'partner' | 'student';
     id: number;
     name: string;
     email: string;
@@ -90,7 +91,7 @@ export default function AdminUsersIndex({ users, filters, branches }: Props) {
         });
     const toggleActive = (user: UserRow) =>
         router.patch(
-            `/admin/users/${user.id}`,
+            `/admin/users/${user.type}/${user.id}`,
             { active: !user.active },
             { preserveScroll: true },
         );
@@ -113,7 +114,7 @@ export default function AdminUsersIndex({ users, filters, branches }: Props) {
             return;
         }
 
-        editForm.put(`/admin/users/${editing.id}`, {
+        editForm.put(`/admin/users/${editing.type}/${editing.id}`, {
             onSuccess: () => setEditing(null),
         });
     };

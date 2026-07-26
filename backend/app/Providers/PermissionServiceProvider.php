@@ -2,7 +2,7 @@
 
 namespace App\Providers;
 
-use App\Models\User;
+use App\Contracts\HasPermissions;
 use App\Support\PermissionRegistry;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Schema;
@@ -31,7 +31,7 @@ class PermissionServiceProvider extends ServiceProvider
         $registry = $this->app->make(PermissionRegistry::class);
 
         foreach ($registry->allPermissionKeys() as $key) {
-            Gate::define($key, fn (User $user) => (bool) ($user->permissions()[$key] ?? false));
+            Gate::define($key, fn (HasPermissions $user) => (bool) ($user->permissions()[$key] ?? false));
         }
     }
 }

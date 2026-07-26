@@ -30,6 +30,7 @@ class MessageSent implements ShouldBroadcast
             'id' => $this->message->id,
             'body' => $this->message->body,
             'sender_id' => $this->message->sender_id,
+            'sender_type' => $this->message->sender_type,
             'sender_name' => $this->message->sender->name,
             'created_at' => $this->message->created_at->toISOString(),
         ];

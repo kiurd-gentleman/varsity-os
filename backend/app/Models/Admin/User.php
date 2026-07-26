@@ -1,15 +1,17 @@
 <?php
 
-namespace App\Models;
+namespace App\Models\Admin;
 
-// use Illuminate\Contracts\Auth\MustVerifyEmail;
-use App\Support\PermissionRegistry;
-use Database\Factories\UserFactory;
+use App\Contracts\HasPermissions;
+use App\Models\Branch;
+use App\Models\Concerns\HasPermissionRegistry;
+use App\Models\Concerns\Participates;
+use App\Models\PermissionProfile;
+use Database\Factories\Admin\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
@@ -19,6 +21,13 @@ use Laravel\Fortify\PasskeyAuthenticatable;
 use Laravel\Fortify\TwoFactorAuthenticatable;
 
 /**
+ * The staff/admin portal's login — table admin_users (renamed from the
+ * original single `users` table; partner/aggregator/student rows moved out
+ * to their own tables — see the 2026_07_26_210000 migration). Every other
+ * model in the app that has a User-typed relation (Lead, Task, Client,
+ * Payment, etc.) meant *this* class specifically — none of those needed to
+ * change.
+ *
  * @property int $id
  * @property string $name
  * @property string $email
@@ -36,12 +45,14 @@ use Laravel\Fortify\TwoFactorAuthenticatable;
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
-#[Fillable(['name', 'email', 'password', 'role', 'staff_level', 'branch_id', 'aggregator_id', 'phone', 'active'])]
+#[Fillable(['name', 'email', 'password', 'role', 'staff_level', 'branch_id', 'phone', 'active'])]
 #[Hidden(['password', 'two_factor_secret', 'two_factor_recovery_codes', 'remember_token'])]
-class User extends Authenticatable implements PasskeyUser
+class User extends Authenticatable implements HasPermissions, PasskeyUser
 {
     /** @use HasFactory<UserFactory> */
-    use HasFactory, Notifiable, PasskeyAuthenticatable, SoftDeletes, TwoFactorAuthenticatable;
+    use HasFactory, HasPermissionRegistry, Notifiable, Participates, PasskeyAuthenticatable, SoftDeletes, TwoFactorAuthenticatable;
+
+    protected $table = 'admin_users';
 
     /**
      * Get the attributes that should be cast.
@@ -63,36 +74,11 @@ class User extends Authenticatable implements PasskeyUser
         return $this->belongsTo(Branch::class);
     }
 
-    /** Only set for role=aggregator accounts — links the login to its directory record. */
-    public function aggregator(): BelongsTo
-    {
-        return $this->belongsTo(Aggregator::class);
-    }
-
-    public function chatThreads(): BelongsToMany
-    {
-        return $this->belongsToMany(CommunicationThread::class, 'thread_participants')->withPivot('last_read_at')->withTimestamps();
-    }
-
     /**
      * The permission-profile key this user resolves to (e.g. "staff:manager").
      */
     public function permissionProfileKey(): string
     {
         return PermissionProfile::keyFor($this->role, $this->staff_level);
-    }
-
-    /**
-     * Flat {key: bool} permission map for this user, mirroring the old app's
-     * DEFAULT_PERMISSIONS[role] shape so the same permission keys stay meaningful.
-     */
-    public function permissions(): array
-    {
-        return app(PermissionRegistry::class)->forProfile($this->permissionProfileKey());
-    }
-
-    public function seesAllBranches(): bool
-    {
-        return (bool) ($this->permissions()['seeAllBranches'] ?? false);
     }
 }

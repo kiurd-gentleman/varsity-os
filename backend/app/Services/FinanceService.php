@@ -7,7 +7,7 @@ use App\Models\FinancialItem;
 use App\Models\FinancialLedgerEntry;
 use App\Models\Invoice;
 use App\Models\Payment;
-use App\Models\User;
+use App\Models\Admin\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 

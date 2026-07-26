@@ -30,7 +30,7 @@ class StoreAgreementRequest extends FormRequest
             'category' => ['required', Rule::in(AgreementTemplate::CATEGORIES)],
             'type' => ['required', Rule::in(AgreementTemplate::TYPES)],
             'subject_name' => ['required', 'string', 'max:255'],
-            'subject_user_id' => ['nullable', 'exists:users,id'],
+            'subject_user_id' => ['nullable', 'exists:admin_users,id'],
             'placeholders' => ['nullable', 'array'],
             'placeholders.*' => ['nullable', 'string'],
             'manual_body' => ['nullable', 'string'],

@@ -2,8 +2,10 @@
 
 namespace App\Models;
 
+use App\Models\Admin\User;
 use App\Models\Concerns\BelongsToBranch;
 use App\Models\Concerns\LogsActivity;
+use App\Models\Student\User as StudentUser;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -50,7 +52,7 @@ class Client extends Model
     /** Set only once the student has activated portal login access. */
     public function user(): BelongsTo
     {
-        return $this->belongsTo(User::class);
+        return $this->belongsTo(StudentUser::class);
     }
 
     public function applications(): HasMany

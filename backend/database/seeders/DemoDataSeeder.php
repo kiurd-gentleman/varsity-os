@@ -2,6 +2,7 @@
 
 namespace Database\Seeders;
 
+use App\Models\Admin\User as AdminUser;
 use App\Models\Agreement;
 use App\Models\AgreementTemplate;
 use App\Models\Aggregator;
@@ -14,13 +15,14 @@ use App\Models\CommunicationThread;
 use App\Models\Course;
 use App\Models\Lead;
 use App\Models\Message;
+use App\Models\Partner\User as PartnerUser;
 use App\Models\Scholarship;
+use App\Models\Student\User as StudentUser;
 use App\Models\StudentDocument;
 use App\Models\Task;
 use App\Models\TaskStatusHistory;
 use App\Models\University;
 use App\Models\UniversityAggregator;
-use App\Models\User;
 use App\Models\UtmLink;
 use App\Models\VisaApplication;
 use App\Services\CommissionService;
@@ -57,29 +59,33 @@ class DemoDataSeeder extends Seeder
 
         $staffLevels = ['intern', 'associate', 'manager'];
         for ($i = 0; $i < 55; $i++) {
-            User::factory()->create([
+            AdminUser::factory()->create([
                 'role' => 'staff',
                 'staff_level' => $staffLevels[$i % 3],
                 'branch_id' => $branches->random()->id,
             ]);
         }
         for ($i = 0; $i < 10; $i++) {
-            User::factory()->create(['role' => 'partner', 'staff_level' => null, 'branch_id' => null]);
+            PartnerUser::factory()->create(['role' => 'partner']);
         }
         for ($i = 0; $i < 10; $i++) {
-            User::factory()->create(['role' => 'aggregator', 'staff_level' => null, 'branch_id' => null]);
+            PartnerUser::factory()->create(['role' => 'aggregator']);
         }
         for ($i = 0; $i < 15; $i++) {
-            User::factory()->create(['role' => 'student', 'staff_level' => null, 'branch_id' => null]);
+            StudentUser::factory()->create();
         }
         for ($i = 0; $i < 5; $i++) {
-            User::factory()->create(['role' => 'admin', 'staff_level' => null, 'branch_id' => null]);
+            AdminUser::factory()->create(['role' => 'admin', 'staff_level' => null, 'branch_id' => null]);
         }
 
-        $allUsers = User::all();
-        $staffUsers = $allUsers->where('role', 'staff')->values();
-        $partnerUsers = $allUsers->where('role', 'partner')->values();
-        $adminUser = $allUsers->firstWhere('role', 'admin');
+        // "Any of the 3 portal users" collections, tagged with getMorphClass()
+        // so cross-table relations (agreements, chat, notifications below)
+        // can set the right *_type alongside the id.
+        $adminUsers = AdminUser::all();
+        $allUsers = $adminUsers->concat(PartnerUser::all())->concat(StudentUser::all())->values();
+        $staffUsers = $adminUsers->where('role', 'staff')->values();
+        $partnerUsers = PartnerUser::where('role', 'partner')->get();
+        $adminUser = $adminUsers->firstWhere('role', 'admin');
 
         $universities = University::factory()->count(55)->create();
         $courses = collect();
@@ -146,15 +152,23 @@ class DemoDataSeeder extends Seeder
 
         for ($i = 0; $i < 60; $i++) {
             $template = $templates->random();
+            // subject_user_id is polymorphic — Employee/Agent categories get
+            // a real staff/partner account; everything else stays free-text
+            // via subject_name only (see the Agreement migration comment).
+            $subject = in_array($template->category, ['Employee'], true) && $staffUsers->isNotEmpty()
+                ? $staffUsers->random()
+                : (in_array($template->category, ['Agent', 'Partner'], true) && $partnerUsers->isNotEmpty() ? $partnerUsers->random() : null);
+
             $agreement = Agreement::factory()->create([
                 'template_id' => $template->id,
                 'category' => $template->category,
                 'type' => $template->type,
-                'subject_user_id' => $allUsers->random()->id,
+                'subject_user_id' => $subject?->id,
+                'subject_type' => $subject?->getMorphClass(),
                 'branch_id' => $branches->random()->id,
                 'created_by' => $adminUser?->id,
             ]);
-            $versionControl->saveVersion('agreement', $agreement->id, ['filled_body' => $agreement->filled_body], $adminUser ?? $allUsers->first(), 'Initial version');
+            $versionControl->saveVersion('agreement', $agreement->id, ['filled_body' => $agreement->filled_body], $adminUser ?? $staffUsers->first(), 'Initial version');
         }
 
         $applications = collect();
@@ -206,7 +220,7 @@ class DemoDataSeeder extends Seeder
                     $doc,
                     $clientApplications->first()->id,
                     fake()->randomElement(['pending', 'approved', 'rejected']),
-                    $adminUser ?? $allUsers->first(),
+                    $adminUser ?? $staffUsers->first(),
                     'Seeded override',
                 );
                 $overrideCount++;
@@ -214,7 +228,7 @@ class DemoDataSeeder extends Seeder
         }
 
         foreach ($clients as $client) {
-            $creator = $staffUsers->isNotEmpty() ? $staffUsers->random() : ($adminUser ?? $allUsers->first());
+            $creator = $staffUsers->isNotEmpty() ? $staffUsers->random() : ($adminUser ?? $adminUsers->first());
             $item = $finance->createItem($client, [
                 'fee_type' => fake()->randomElement(['registration', 'consultancy', 'application', 'service', 'other']),
                 'amount' => fake()->randomFloat(2, 5000, 150000),
@@ -249,19 +263,17 @@ class DemoDataSeeder extends Seeder
                 $client,
                 fake()->randomElement(['UK', 'USA', 'Canada', 'Australia', 'Germany', 'Korea', 'Other']),
                 fake()->randomFloat(2, 50000, 500000),
-                $adminUser ?? $allUsers->first(),
+                $adminUser ?? $adminUsers->first(),
             );
         }
         foreach ($clients->skip(20)->take(15) as $client) {
-            $partner = $partnerUsers->isNotEmpty() ? $partnerUsers->random() : $allUsers->random();
-            $commissions->referralStage($client, $partner, fake()->randomElement([1, 2]), $adminUser ?? $allUsers->first());
+            $commissions->referralStage($client, $partnerUsers->random(), fake()->randomElement([1, 2]), $adminUser ?? $adminUsers->first());
         }
         foreach ($clients->skip(35)->take(15) as $client) {
-            $partner = $partnerUsers->isNotEmpty() ? $partnerUsers->random() : $allUsers->random();
-            $commissions->partnerMilestone($client, $partner, fake()->randomElement(['file_open', 'visa_approved']), $adminUser ?? $allUsers->first());
+            $commissions->partnerMilestone($client, $partnerUsers->random(), fake()->randomElement(['file_open', 'visa_approved']), $adminUser ?? $adminUsers->first());
         }
         foreach ($aggregators->take(15) as $aggregator) {
-            $commissions->aggregatorRelease($aggregator, fake()->randomFloat(2, 20000, 200000), 'BDT', fake()->randomFloat(1, 5, 15), 1.0, $adminUser ?? $allUsers->first());
+            $commissions->aggregatorRelease($aggregator, fake()->randomFloat(2, 20000, 200000), 'BDT', fake()->randomFloat(1, 5, 15), 1.0, $adminUser ?? $adminUsers->first());
         }
 
         $threadCount = 0;
@@ -274,9 +286,11 @@ class DemoDataSeeder extends Seeder
             if (CommunicationThread::count() > $before) {
                 $threadCount++;
             }
+            $sender = fake()->randomElement([$a, $b]);
             Message::factory()->count(random_int(2, 5))->create([
                 'communication_thread_id' => $thread->id,
-                'sender_id' => fake()->randomElement([$a->id, $b->id]),
+                'sender_id' => $sender->id,
+                'sender_type' => $sender->getMorphClass(),
             ]);
         }
 
@@ -286,7 +300,7 @@ class DemoDataSeeder extends Seeder
             $notificationRows[] = [
                 'id' => (string) Str::uuid(),
                 'type' => 'App\\Notifications\\GeneralNotification',
-                'notifiable_type' => User::class,
+                'notifiable_type' => $user->getMorphClass(),
                 'notifiable_id' => $user->id,
                 'data' => json_encode(['title' => fake()->sentence(4), 'body' => fake()->sentence()]),
                 'read_at' => fake()->boolean(50) ? now() : null,

@@ -3,7 +3,7 @@
 namespace App\Services;
 
 use App\Models\DocumentVersion;
-use App\Models\User;
+use App\Models\Admin\User;
 use App\Models\VersionCounter;
 use Illuminate\Support\Facades\DB;
 

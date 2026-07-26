@@ -3,9 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Http\Requests\StoreAgreementRequest;
+use App\Models\Admin\User;
 use App\Models\Agreement;
 use App\Models\AgreementTemplate;
-use App\Models\User;
 use App\Services\VersionControlService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -34,6 +34,12 @@ class AgreementController extends Controller
             'templates' => $templates,
             'categories' => AgreementTemplate::CATEGORIES,
             'types' => AgreementTemplate::TYPES,
+            // Employee-category agreements only, for now — subject_user_id is
+            // polymorphic across admin_users/partner_users since the 3-table
+            // split (see the 2026_07_26_210100 migration); wiring the picker
+            // up to also cover partner/aggregator ("Agent"/"Partner" category
+            // agreements) needs a type-tagged picker value, not just this id
+            // list. Tracked as a follow-up, not silently dropped.
             'subjectUsers' => User::orderBy('name')->get(['id', 'name']),
         ]);
     }
@@ -64,6 +70,7 @@ class AgreementController extends Controller
             'type' => $data['type'],
             'subject_name' => $data['subject_name'],
             'subject_user_id' => $data['subject_user_id'] ?? null,
+            'subject_type' => ! empty($data['subject_user_id']) ? 'admin' : null,
             'filled_body' => $template ? $template->renderBody($data['placeholders'] ?? []) : ($data['manual_body'] ?? ''),
             'status' => 'draft',
             'expiry_date' => $data['expiry_date'] ?? null,
@@ -78,7 +85,10 @@ class AgreementController extends Controller
 
     public function update(StoreAgreementRequest $request, Agreement $agreement): RedirectResponse
     {
-        $agreement->update($request->only('category', 'type', 'subject_name', 'subject_user_id', 'expiry_date'));
+        $agreement->update([
+            ...$request->only('category', 'type', 'subject_name', 'subject_user_id', 'expiry_date'),
+            'subject_type' => $request->filled('subject_user_id') ? 'admin' : null,
+        ]);
 
         $this->versions->saveVersion('agreement', $agreement->id, $agreement->fresh()->toArray(), $request->user(), 'Updated');
 

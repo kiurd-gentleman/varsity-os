@@ -9,7 +9,7 @@ use App\Models\Client;
 use App\Models\Lead;
 use App\Models\Scopes\BranchScope;
 use App\Models\University;
-use App\Models\User;
+use App\Models\Admin\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;

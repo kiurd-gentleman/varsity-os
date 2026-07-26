@@ -1,6 +1,5 @@
 import { Head } from '@inertiajs/react';
 import { ComingSoonCard } from '@/components/coming-soon-card';
-import { dashboard } from '@/routes';
 
 export default function AggregatorDashboard() {
     return (
@@ -15,7 +14,3 @@ export default function AggregatorDashboard() {
         </>
     );
 }
-
-AggregatorDashboard.layout = {
-    breadcrumbs: [{ title: 'Dashboard', href: dashboard() }],
-};

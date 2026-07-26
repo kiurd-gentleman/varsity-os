@@ -2,8 +2,12 @@
 
 namespace App\Providers;
 
+use App\Models\Admin\User as AdminUser;
+use App\Models\Partner\User as PartnerUser;
+use App\Models\Student\User as StudentUser;
 use Carbon\CarbonImmutable;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
@@ -26,6 +30,17 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->configureDefaults();
+
+        // Short, stable aliases for the polymorphic *_type columns
+        // (messages.sender_type, commissions.recipient_type,
+        // agreements.subject_type, activity_log.user_type,
+        // thread_participants.participant_type) — decouples the stored DB
+        // value from these classes' namespace/location.
+        Relation::enforceMorphMap([
+            'admin' => AdminUser::class,
+            'partner' => PartnerUser::class,
+            'student' => StudentUser::class,
+        ]);
 
         // The AI search proxy — a real cost-control measure now that calls
         // are server-side and no longer bounded only by a browser's own

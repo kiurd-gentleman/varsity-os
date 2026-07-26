@@ -2,10 +2,11 @@
 
 namespace App\Services;
 
+use App\Models\Admin\User;
 use App\Models\Aggregator;
 use App\Models\Client;
 use App\Models\Commission;
-use App\Models\User;
+use App\Models\Partner\User as PartnerUser;
 use Illuminate\Support\Carbon;
 
 /**
@@ -57,13 +58,14 @@ class CommissionService
         ]);
     }
 
-    public function referralStage(Client $client, User $partner, int $stage, User $createdBy): Commission
+    public function referralStage(Client $client, PartnerUser $partner, int $stage, User $createdBy): Commission
     {
         $amount = $stage === 1 ? self::REFERRAL_STAGE1 : self::REFERRAL_STAGE2;
 
         return Commission::create([
             'type' => $stage === 1 ? 'referral_stage1' : 'referral_stage2',
             'recipient_user_id' => $partner->id,
+            'recipient_type' => 'partner',
             'client_id' => $client->id,
             'amount' => $amount,
             'status' => 'pending',
@@ -84,13 +86,14 @@ class CommissionService
         return $visaApprovedAt->copy()->addMonths($delayMonths);
     }
 
-    public function partnerMilestone(Client $client, User $partner, string $milestone, User $createdBy): Commission
+    public function partnerMilestone(Client $client, PartnerUser $partner, string $milestone, User $createdBy): Commission
     {
         $amount = $milestone === 'file_open' ? self::PARTNER_FILE_OPEN_AMOUNT : self::PARTNER_VISA_AMOUNT;
 
         return Commission::create([
             'type' => 'partner_milestone',
             'recipient_user_id' => $partner->id,
+            'recipient_type' => 'partner',
             'client_id' => $client->id,
             'amount' => $amount,
             'status' => 'pending',

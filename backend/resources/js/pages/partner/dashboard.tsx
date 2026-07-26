@@ -3,7 +3,6 @@ import { ComingSoonCard } from '@/components/coming-soon-card';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
-import { dashboard } from '@/routes';
 
 export default function PartnerDashboard({ referralLink }: { referralLink: string }) {
     return (
@@ -31,7 +30,3 @@ export default function PartnerDashboard({ referralLink }: { referralLink: strin
         </>
     );
 }
-
-PartnerDashboard.layout = {
-    breadcrumbs: [{ title: 'Dashboard', href: dashboard() }],
-};
