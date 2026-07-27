@@ -141,3 +141,12 @@
         @apply bg-background text-foreground;
     }
 }
+
+@keyframes drift-cloud {
+    from {
+        transform: translateX(0);
+    }
+    to {
+        transform: translateX(140vw);
+    }
+}

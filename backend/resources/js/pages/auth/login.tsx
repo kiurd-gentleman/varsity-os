@@ -34,9 +34,14 @@ export default function Login({ status, canResetPassword }: Props) {
                     <>
                         <div className="grid gap-6">
                             <div className="grid gap-2">
-                                <Label htmlFor="email">Email address</Label>
+                                <Label
+                                    htmlFor="email"
+                                    className="text-xs tracking-wide text-[#8b949b] uppercase"
+                                >
+                                    Email address
+                                </Label>
                                 <div className="relative">
-                                    <Mail className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+                                    <Mail className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-white/25" />
                                     <Input
                                         id="email"
                                         type="email"
@@ -46,7 +51,7 @@ export default function Login({ status, canResetPassword }: Props) {
                                         tabIndex={1}
                                         autoComplete="email"
                                         placeholder="email@example.com"
-                                        className="pl-9"
+                                        className="border-white/10 bg-[#0e1012] pl-9 text-[#dfe4e8] placeholder:text-white/25 focus-visible:border-[#e0a63c] focus-visible:ring-[#e0a63c]/25"
                                     />
                                 </div>
                                 <InputError message={errors.email} />
@@ -54,11 +59,16 @@ export default function Login({ status, canResetPassword }: Props) {
 
                             <div className="grid gap-2">
                                 <div className="flex items-center">
-                                    <Label htmlFor="password">Password</Label>
+                                    <Label
+                                        htmlFor="password"
+                                        className="text-xs tracking-wide text-[#8b949b] uppercase"
+                                    >
+                                        Password
+                                    </Label>
                                     {canResetPassword && (
                                         <TextLink
                                             href={request()}
-                                            className="ml-auto text-sm"
+                                            className="ml-auto text-sm text-[#e0a63c] decoration-[#e0a63c]/50"
                                             tabIndex={5}
                                         >
                                             Forgot your password?
@@ -72,6 +82,7 @@ export default function Login({ status, canResetPassword }: Props) {
                                     tabIndex={2}
                                     autoComplete="current-password"
                                     placeholder="Password"
+                                    className="border-white/10 bg-[#0e1012] text-[#dfe4e8] placeholder:text-white/25 focus-visible:border-[#e0a63c] focus-visible:ring-[#e0a63c]/25 [&+button]:text-white/25 [&+button:hover]:text-[#dfe4e8]"
                                 />
                                 <InputError message={errors.password} />
                             </div>
@@ -81,25 +92,35 @@ export default function Login({ status, canResetPassword }: Props) {
                                     id="remember"
                                     name="remember"
                                     tabIndex={3}
+                                    className="border-white/20 data-[state=checked]:border-[#e0a63c] data-[state=checked]:bg-[#e0a63c] data-[state=checked]:text-[#181a1c]"
                                 />
-                                <Label htmlFor="remember">Remember me</Label>
+                                <Label
+                                    htmlFor="remember"
+                                    className="text-[#dfe4e8]"
+                                >
+                                    Remember me
+                                </Label>
                             </div>
 
                             <Button
                                 type="submit"
-                                className="mt-4 w-full bg-gradient-to-r from-emerald-500 to-blue-600 text-white shadow-lg shadow-emerald-500/20 transition-all hover:from-emerald-600 hover:to-blue-700 hover:shadow-emerald-500/30"
+                                className="mt-4 w-full bg-gradient-to-r from-[#e0a63c] to-[#a97620] font-semibold text-[#1a1206] shadow-lg shadow-black/30 transition-all hover:from-[#eab654] hover:to-[#b98428]"
                                 tabIndex={4}
                                 disabled={processing}
                                 data-test="login-button"
                             >
                                 {processing && <Spinner />}
-                                Log in
+                                Unlock console
                             </Button>
                         </div>
 
-                        <div className="text-center text-sm text-muted-foreground">
+                        <div className="text-center text-sm text-white/40">
                             Don't have an account?{' '}
-                            <TextLink href={register()} tabIndex={5}>
+                            <TextLink
+                                href={register()}
+                                className="text-[#e0a63c] decoration-[#e0a63c]/50"
+                                tabIndex={5}
+                            >
                                 Sign up
                             </TextLink>
                         </div>

@@ -32,9 +32,14 @@ export default function PartnerLogin({ status }: { status?: string }) {
                 {({ processing, errors }) => (
                     <div className="grid gap-6">
                         <div className="grid gap-2">
-                            <Label htmlFor="email">Email address</Label>
+                            <Label
+                                htmlFor="email"
+                                className="text-xs tracking-wide text-[#8a7554] uppercase"
+                            >
+                                Email address
+                            </Label>
                             <div className="relative">
-                                <Mail className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+                                <Mail className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-[#8a7554]/60" />
                                 <Input
                                     id="email"
                                     type="email"
@@ -42,8 +47,8 @@ export default function PartnerLogin({ status }: { status?: string }) {
                                     required
                                     autoFocus
                                     autoComplete="email"
-                                    placeholder="email@example.com"
-                                    className="pl-9"
+                                    placeholder="partner@agency.com"
+                                    className="border-[#c7b98f] bg-[#fbf7e9] pl-9 text-[#25301f] placeholder:text-[#8a7554]/60 focus-visible:border-[#2f5c52] focus-visible:ring-[#2f5c52]/25"
                                 />
                             </div>
                             <InputError message={errors.email} />
@@ -51,8 +56,16 @@ export default function PartnerLogin({ status }: { status?: string }) {
 
                         <div className="grid gap-2">
                             <div className="flex items-center">
-                                <Label htmlFor="password">Password</Label>
-                                <TextLink href="/forgot-password" className="ml-auto text-sm">
+                                <Label
+                                    htmlFor="password"
+                                    className="text-xs tracking-wide text-[#8a7554] uppercase"
+                                >
+                                    Password
+                                </Label>
+                                <TextLink
+                                    href="/forgot-password"
+                                    className="ml-auto text-sm text-[#a13c2b] decoration-[#a13c2b]/40"
+                                >
                                     Forgot your password?
                                 </TextLink>
                             </div>
@@ -62,16 +75,27 @@ export default function PartnerLogin({ status }: { status?: string }) {
                                 required
                                 autoComplete="current-password"
                                 placeholder="Password"
+                                className="border-[#c7b98f] bg-[#fbf7e9] text-[#25301f] placeholder:text-[#8a7554]/60 focus-visible:border-[#2f5c52] focus-visible:ring-[#2f5c52]/25 [&+button]:text-[#8a7554]/70 [&+button:hover]:text-[#25301f]"
                             />
                             <InputError message={errors.password} />
                         </div>
 
                         <div className="flex items-center space-x-3">
-                            <Checkbox id="remember" name="remember" />
-                            <Label htmlFor="remember">Remember me</Label>
+                            <Checkbox
+                                id="remember"
+                                name="remember"
+                                className="border-[#c7b98f] data-[state=checked]:border-[#2f5c52] data-[state=checked]:bg-[#2f5c52] data-[state=checked]:text-[#f4efe0]"
+                            />
+                            <Label htmlFor="remember" className="text-[#25301f]">
+                                Remember me
+                            </Label>
                         </div>
 
-                        <Button type="submit" className="w-full" disabled={processing}>
+                        <Button
+                            type="submit"
+                            className="w-full bg-[#2f5c52] font-semibold text-[#f4efe0] shadow-lg shadow-black/10 transition-all hover:bg-[#274d44]"
+                            disabled={processing}
+                        >
                             {processing && <Spinner />}
                             Log in
                         </Button>
@@ -91,5 +115,5 @@ export default function PartnerLogin({ status }: { status?: string }) {
 
 PartnerLogin.layout = {
     title: 'Partner portal',
-    description: 'Log in to your partner account',
+    description: 'Log in to manage your leads, students and commissions',
 };
