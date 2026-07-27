@@ -88,13 +88,13 @@ export default function AuthStudentLayout({
                             strokeWidth={2}
                             strokeDasharray="6 6"
                         />
-                        <text
+                        <path
                             fill="#ffffff"
-                            fontSize={26}
-                            textAnchor="middle"
-                            dominantBaseline="middle"
+                            d="M -6.8,5.9 L 6.8,0 L -6.8,-5.9 L -6.8,-1.3 L 2.9,0 L -6.8,1.3 Z"
+                            style={{
+                                filter: 'drop-shadow(0 2px 4px rgba(0,0,0,0.4))',
+                            }}
                         >
-                            ✈
                             <animateMotion
                                 dur="8s"
                                 repeatCount="indefinite"
@@ -109,7 +109,7 @@ export default function AuthStudentLayout({
                                 dur="8s"
                                 repeatCount="indefinite"
                             />
-                        </text>
+                        </path>
                     </svg>
 
                     <div
